@@ -45,11 +45,12 @@ if ($LASTEXITCODE) { throw "rcc fehlgeschlagen" }
 # --- Spec mit den Pfaden dieses Rechners ------------------------------------
 # pysidedeploy.spec enthält einen festen python_path; für den Build eine Kopie
 # mit dem venv dieses Rechners und ohne Konsolenfenster erzeugen.
+# --assume-yes-for-downloads: Nuitka lädt Dependency Walker ohne Rückfrage (CI).
 # (Muss im Projektroot liegen: project_dir = . ist relativ zur Spec-Datei.)
 $TmpSpec = Join-Path $Root "pysidedeploy_ci_tmp.spec"
 $Lines = (Get-Content pysidedeploy.spec) | ForEach-Object {
     if ($_ -match '^python_path\s*=') { "python_path = $Py" }
-    elseif ($_ -match '^extra_args\s*=') { "$_ --windows-console-mode=disable" }
+    elseif ($_ -match '^extra_args\s*=') { "$_ --windows-console-mode=disable --assume-yes-for-downloads" }
     else { $_ }
 }
 # Ohne BOM schreiben (Windows PowerShell 5 würde sonst ein BOM voranstellen,
