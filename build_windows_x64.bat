@@ -7,7 +7,7 @@ if not exist .venv313\Scripts\python.exe (
     echo Einrichten mit:
     echo   python -m venv .venv313
     echo   .venv313\Scripts\python.exe -m pip install --upgrade pip
-    echo   .venv313\Scripts\python.exe -m pip install PySide6 "Nuitka==4.1"
+    echo   .venv313\Scripts\python.exe -m pip install PySide6 "Nuitka==4.1" keyring
     exit /b 1
 )
 

@@ -18,7 +18,7 @@ android_packages = buildozer==1.5.0,cython==0.29.33
 
 [qt]
 
-qml_files = main.qml,StartPage/main.qml,FileBrowser/main.qml,MultiMediaPlayer/main.qml,Settings/main.qml
+qml_files = main.qml,StartPage/main.qml,FileBrowser/main.qml,MultiMediaPlayer/main.qml,Settings/main.qml,TMDB/main.qml,Screensaver/main.qml
 excluded_qml_plugins = QtCharts,QtSensors,QtWebEngine,QtWebView,Qt3D,QtLocation,QtQuick3D,QtDataVisualization
 modules = Core,Gui,Qml,Quick,QuickControls2,Multimedia,TextToSpeech,Concurrent,Network
 
@@ -42,7 +42,7 @@ mode = standalone
 # Nuitka-Argumente (Linux x86_64 / aarch64)
 # Die Zielarchitektur wird durch die Python/PySide6-Installation bestimmt.
 # Fuer aarch64: Python und PySide6 muessen als aarch64-Builds vorliegen.
-extra_args = --quiet --noinclude-qt-translations --include-data-files=resources.rcc=resources.rcc --include-data-dir=database=database --include-data-dir=icons=icons --include-data-dir=StartPage=StartPage --include-data-dir=FileBrowser=FileBrowser --include-data-dir=MultiMediaPlayer=MultiMediaPlayer --include-data-dir=Settings=Settings
+extra_args = --quiet --noinclude-qt-translations --include-data-files=resources.rcc=resources.rcc --include-data-dir=database=database --include-data-dir=icons=icons --include-data-dir=StartPage=StartPage --include-data-dir=FileBrowser=FileBrowser --include-data-dir=MultiMediaPlayer=MultiMediaPlayer --include-data-dir=Settings=Settings --include-data-dir=TMDB=TMDB --include-data-dir=Screensaver=Screensaver
 
 [buildozer]
 
