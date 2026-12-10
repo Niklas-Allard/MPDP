@@ -1,0 +1,182 @@
+# Flatpak-Manifest für MPDP
+#
+# Lokal bauen (Linux, flatpak + flatpak-builder installiert):
+#   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+#   flatpak-builder --user --install-deps-from=flathub --force-clean --install \
+#       flatpak-build packaging/flatpak/io.github.niklas_allard.MPDP.yml
+#   flatpak run io.github.niklas_allard.MPDP
+#
+# PySide6 kommt aus der offiziellen Flathub-Basis io.qt.PySide.BaseApp und
+# nutzt damit das Qt des KDE-Runtimes (inkl. QtMultimedia und QtTextToSpeech
+# über speech-dispatcher).
+
+id: io.github.niklas_allard.MPDP
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+base: io.qt.PySide.BaseApp
+base-version: '6.10'
+command: mpdp
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Ton für Videos/Hörspiele
+  - --socket=pulseaudio
+  # TMDB-Poster
+  - --share=network
+  # Mediathek: Persönlicher Ordner und externe Laufwerke; schreibend, weil
+  # TMDB-Poster neben den Medien bzw. im Bilderordner gespeichert werden
+  - --filesystem=home
+  - --filesystem=/media
+  - --filesystem=/run/media
+  - --filesystem=/mnt
+  # Sprachausgabe über den speech-dispatcher des Systems
+  - --filesystem=xdg-run/speech-dispatcher
+  # TMDB-API-Key im Schlüsselbund (Secret Service)
+  - --talk-name=org.freedesktop.secrets
+
+build-options:
+  env:
+    PKG_CONFIG_PATH: /app/lib64/pkgconfig:/app/lib/pkgconfig
+    # Aufräumskript der PySide-Basis: QtWebEngine und numpy werden nicht gebraucht
+    BASEAPP_REMOVE_WEBENGINE: '1'
+    BASEAPP_DISABLE_NUMPY: '1'
+
+cleanup-commands:
+  - /app/cleanup-BaseApp.sh
+
+modules:
+  # ---- Sprachausgabe ----------------------------------------------------------
+  # Das KDE-Runtime enthält QtTextToSpeech nur mit der Test-Engine. Für echte
+  # Sprachausgabe: speech-dispatcher-Client (libspeechd) + das speechd-Plugin
+  # von QtSpeech, gebaut gegen das Qt des Runtimes (gleiche Version!).
+  # Gesprochen wird vom speech-dispatcher des Systems (xdg-run/speech-dispatcher).
+  - name: dotconf
+    buildsystem: autotools
+    config-opts:
+      - --disable-static
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+      - /lib/*.la
+      - /share
+    sources:
+      - type: git
+        url: https://github.com/williamh/dotconf.git
+        tag: v1.4.1
+        commit: 7c3e0515c29efce45de6aae29befb2ab4396bd60
+      - type: shell
+        commands:
+          - autoreconf -fi
+
+  - name: speech-dispatcher
+    buildsystem: autotools
+    config-opts:
+      - --disable-static
+      - --disable-python
+      - --disable-doc
+      - --without-espeak
+      - --without-espeak-ng
+      - --without-flite
+      - --without-ibmtts
+      - --without-voxin
+      - --without-ivona
+      - --without-pico
+      - --without-baratinoo
+      - --without-kali
+      - --without-libao
+      - --without-pipewire
+      - --without-alsa
+      - --without-oss
+      - --without-nas
+      - --with-pulse
+      - --with-systemdsystemunitdir=no
+      - --with-systemduserunitdir=no
+    cleanup:
+      - /bin
+      - /etc
+      - /include
+      - /libexec
+      - /share
+      - /lib/pkgconfig
+      - /lib/speech-dispatcher
+      - /lib/speech-dispatcher-modules
+      - /lib/*.la
+      - /lib/libspeechd.so
+      - /lib/libspeechd_module.so*
+    sources:
+      - type: archive
+        url: https://github.com/brailcom/speechd/releases/download/0.12.1/speech-dispatcher-0.12.1.tar.gz
+        sha256: b14a5238d287d2dcce4dd42bbd66ca65fa228e7e683708267f7b34036f7ba4b4
+
+  - name: qtspeech-speechd
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DFEATURE_speechd=ON
+      - -DFEATURE_flite=OFF
+      - -DQT_BUILD_TESTS=OFF
+      - -DQT_BUILD_EXAMPLES=OFF
+    # Nur das speechd-Plugin behalten, der Rest kommt aus dem Runtime
+    cleanup:
+      - /include
+      - /lib/x86_64-linux-gnu
+      - /lib/aarch64-linux-gnu
+      - /lib/cmake
+      - /lib/metatypes
+      - /lib/modules
+      - /lib/pkgconfig
+      - /lib/qml
+      - /lib/sbom
+      - /lib/*.prl
+      - /lib/libQt6TextToSpeech*
+      - /lib/plugins/texttospeech/libqtexttospeech_mock.so
+      - /mkspecs
+      - /modules
+      - /share
+      - /sbom
+    sources:
+      - type: archive
+        url: https://download.qt.io/official_releases/qt/6.10/6.10.3/submodules/qtspeech-everywhere-src-6.10.3.tar.xz
+        sha256: 6616e435bd6069aac4357cd35f7cb6c01a77e804fa57c5f58d8b8031f2036c1d
+
+  # Python-Abhängigkeiten, die nicht in der PySide-Basis stecken
+  - name: python-deps
+    buildsystem: simple
+    build-options:
+      # pip lädt die Pakete beim Bauen von PyPI (für Flathub müssten sie
+      # stattdessen mit flatpak-pip-generator als Quellen eingetragen werden)
+      build-args:
+        - --share=network
+    build-commands:
+      - pip3 install --no-cache-dir --prefix=${FLATPAK_DEST} keyring
+
+  - name: mpdp
+    buildsystem: simple
+    build-commands:
+      - install -d ${FLATPAK_DEST}/share/mpdp
+      - cp -r *.py main.qml resources.rcc Settings StartPage FileBrowser MultiMediaPlayer
+        TMDB Screensaver icons ${FLATPAK_DEST}/share/mpdp/
+      - rm -rf ${FLATPAK_DEST}/share/mpdp/Settings/__pycache__
+      - python3 -m compileall -q ${FLATPAK_DEST}/share/mpdp
+      - install -Dm755 packaging/linux/mpdp.sh ${FLATPAK_DEST}/bin/mpdp
+      - install -Dm644 packaging/linux/${FLATPAK_ID}.desktop -t ${FLATPAK_DEST}/share/applications/
+      - install -Dm644 packaging/linux/${FLATPAK_ID}.metainfo.xml -t ${FLATPAK_DEST}/share/metainfo/
+      - install -Dm644 packaging/icons/mpdp.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
+      - install -Dm644 packaging/icons/mpdp.png ${FLATPAK_DEST}/share/icons/hicolor/256x256/apps/${FLATPAK_ID}.png
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - .venv
+          - .venv313
+          - dist
+          - build
+          - deployment
+          - flatpak-build
+          - .flatpak-builder
+          - result

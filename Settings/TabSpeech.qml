@@ -10,7 +10,8 @@ ScrollView {
 
     TextToSpeech {
         id: ttsProbe
-        engine: "winrt"
+        // Windows: WinRT-Stimmen, Linux: speech-dispatcher
+        engine: Qt.platform.os === "windows" ? "winrt" : "speechd"
         volume: settingsManager.ttsVolume
         rate: settingsManager.ttsRate
         onStateChanged: {
@@ -351,6 +352,8 @@ ScrollView {
             Button {
                 id: ttHost10
                 text: "Weitere Stimmen installieren …"
+                // Öffnet die Windows-Sprachpakete – gibt es nur unter Windows
+                visible: Qt.platform.os === "windows"
                 onClicked: Qt.openUrlExternally("ms-settings:speech")
                 ToolTip {
                     visible: ttHost10.hovered

@@ -43,7 +43,7 @@ Dieses Dokument beschreibt vollständig, wie MPDP für **Windows**, **macOS** un
 | Linux x86\_64   | Linux auf x86_64 (nativ oder VM/Container)          |
 | Linux aarch64   | Linux auf aarch64 (nativ oder QEMU-Container)       |
 
-Die praktische Lösung dafür ist eine **CI/CD-Pipeline** (z. B. GitHub Actions), die alle Zielplattformen gleichzeitig baut. Die fertige Pipeline liegt unter `.github/workflows/build.yml`.
+Die praktische Lösung dafür ist eine **CI/CD-Pipeline** (z. B. GitHub Actions), die alle Zielplattformen gleichzeitig baut. Die fertige Pipeline liegt unter `.github/workflows/release.yml`.
 
 ### Build-Werkzeuge
 
@@ -414,77 +414,43 @@ pyside6-deploy -c build/pysidedeploy-linux.spec main.py --extra-modules Multimed
 
 ## 5. CI/CD mit GitHub Actions
 
-Die Pipeline unter `.github/workflows/build.yml` baut automatisch alle Plattformen, sobald ein Git-Tag gepusht wird.
+Die Pipeline unter `.github/workflows/release.yml` baut Windows-Installer, Flatpak und Nix-Paket.
 
-### Workflow auslösen
+| Auslöser | Was passiert |
+|---|---|
+| Tag `v*` pushen | Alles bauen und als **GitHub-Release** veröffentlichen |
+| Pull Request | Alles bauen; Dateien liegen als Workflow-Artefakte am Lauf |
+| **Actions → Build & Release → Run workflow** | wie Pull Request |
 
 ```bash
-# Release-Tag erstellen und pushen → startet automatisch alle Builds
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
-### Manueller Auslöser
+Ein Tag mit Bindestrich (z. B. `v1.0.0-rc1`) wird als Vorabversion veröffentlicht.
 
-Im GitHub-Repository unter **Actions → Build MPDP – All Platforms → Run workflow**
+### Jobs
 
-### Build-Matrix
+| Job | Runner | Ergebnis im Release |
+|---|---|---|
+| `windows` | `windows-latest` | `MPDP-Setup-<v>-x64.exe` (Inno Setup), `MPDP-<v>-windows-x64-portable.zip` |
+| `flatpak` | `ubuntu-latest` + Container `flatpak-github-actions:kde-6.10` | `MPDP-<v>-x86_64.flatpak` |
+| `nix` | `ubuntu-latest` | – (prüft `nix build`; Nutzung über `nix run github:Niklas-Allard/MPDP`) |
+| `release` | `ubuntu-latest` | Release mit allen Dateien + `SHA256SUMS.txt` |
 
-| Job                    | Runner             | Ziel                    |
-|------------------------|--------------------|-------------------------|
-| `build-windows-x64`   | `windows-latest`   | Windows x64 ZIP         |
-| `build-windows-arm64` | `windows-11-arm`   | Windows ARM64 ZIP        |
-| `build-macos-intel`   | `macos-13`         | macOS Intel ZIP          |
-| `build-macos-arm64`   | `macos-latest`     | macOS ARM64 ZIP          |
-| `build-linux-x64`     | `ubuntu-22.04`     | Linux x86_64 ZIP         |
-| `build-linux-aarch64` | `ubuntu-22.04`+QEMU| Linux ARM64 ZIP          |
-| `release`             | `ubuntu-latest`    | GitHub Release (nur Tag) |
+### Lokal dasselbe bauen
 
-### Kernschritte jedes Jobs (Beispiel Windows x64)
+- **Windows:** `powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version 1.0.0`
+  (braucht Python 3.13 und Inno Setup 6; Ergebnis in `dist\release\`)
+- **Flatpak:** Befehle oben in `packaging/flatpak/io.github.niklas_allard.MPDP.yml`
+- **Nix:** `nix build` bzw. `nix run`
 
-```yaml
-- name: Abhängigkeiten installieren
-  shell: pwsh
-  run: |
-    python -m venv .venv313
-    .venv313\Scripts\python.exe -m pip install --upgrade pip
-    .venv313\Scripts\python.exe -m pip install PySide6 "Nuitka==4.1"
+### Speicherorte der Nutzerdaten
 
-- name: pyside6-deploy
-  shell: pwsh
-  run: |
-    $env:PATH = "$PWD\.venv313\Scripts;$env:PATH"
-    $env:VIRTUAL_ENV = "$PWD\.venv313"
-    pyside6-deploy -c pysidedeploy.spec main.py --extra-modules Multimedia,TextToSpeech --mode standalone
-
-- name: Unnötige Verzeichnisse aus dist entfernen
-  shell: pwsh
-  run: |
-    $distDir = Get-ChildItem dist -Directory | Select-Object -First 1
-    if ($distDir) {
-      @('.venv313', '.venv', '.github', '.git', '__pycache__', 'build') | ForEach-Object {
-        $p = Join-Path $distDir.FullName $_
-        if (Test-Path $p) { Remove-Item $p -Recurse -Force }
-      }
-    }
-
-- name: Artifact als ZIP verpacken
-  shell: pwsh
-  run: |
-    $distDir = Get-ChildItem dist -Directory | Select-Object -First 1
-    if ($distDir) {
-      Compress-Archive -Path $distDir.FullName -DestinationPath dist/MPDP-windows-x64.zip
-    }
-```
-
-> **Warum Cleanup?** pyside6-deploy scannt das gesamte Projektverzeichnis und kopiert alle Unterverzeichnisse in das Dist-Verzeichnis – inklusive `.venv313`, `.github`, `build` etc. Der Cleanup-Schritt entfernt diese vor dem Verpacken.
-
-### Windows ARM64 Runner
-
-Der `windows-11-arm`-Runner ist ein **GitHub Larger Runner** und ggf. kostenpflichtig. Alternativen:
-
-- Selbst-gehosteten Runner auf einem ARM64-Windows-Gerät einrichten
-- Build manuell auf einem ARM64-Gerät durchführen
+Installiert ist der Programmordner schreibgeschützt. Die Datenbank (Fortschritt,
+Verlauf) liegt deshalb im Benutzer-Datenordner (Windows: `%APPDATA%\MPDP\MediaPlayer`,
+Linux: `~/.local/share/MPDP/MediaPlayer`, im Flatpak unter `~/.var/app/…`).
+Eine alte `database/media.sqlite` neben dem Programm wird beim ersten Start übernommen.
 
 ---
 

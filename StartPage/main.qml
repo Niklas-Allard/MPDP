@@ -18,7 +18,8 @@ Item {
 
     TextToSpeech {
         id: tts
-        engine: "winrt"
+        // Windows: WinRT-Stimmen, Linux: speech-dispatcher
+        engine: Qt.platform.os === "windows" ? "winrt" : "speechd"
         volume: settingsManager.ttsVolume
         rate: settingsManager.ttsRate
         Component.onCompleted: startPage.applyTtsVoice()

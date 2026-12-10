@@ -4,7 +4,7 @@ project_dir = .
 input_file = main.py
 exec_directory = ./dist
 project_file = pyproject.toml
-icon = C:\dev\MPDP\.venv313\Lib\site-packages\PySide6\scripts\deploy_lib\pyside_icon.ico
+icon = packaging/icons/mpdp.ico
 
 [python]
 python_path = C:\dev\MPDP\.venv313\Scripts\python.exe

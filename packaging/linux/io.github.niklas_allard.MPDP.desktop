@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=MPDP
+GenericName=Media Player
+GenericName[de]=Medienspieler
+Comment=Accessible media player with speech output
+Comment[de]=Barrierearmer Medienspieler mit Sprachausgabe
+Exec=mpdp
+Icon=io.github.niklas_allard.MPDP
+Terminal=false
+Categories=AudioVideo;Video;Audio;Player;
+Keywords=media;video;audio;player;accessibility;speech;
+StartupWMClass=io.github.niklas_allard.MPDP
