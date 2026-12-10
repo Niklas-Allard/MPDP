@@ -564,6 +564,9 @@ Item {
                         playlist.push("file:///" + siblings[i].path.replace(/\\/g, "/"))
                     }
                 }
+                var fileName = filePath.split("/").pop()
+                var dotIdx = fileName.lastIndexOf(".")
+                root.speakIfEnabled(dotIdx > 0 ? fileName.substring(0, dotIdx) : fileName)
                 root.StackView.view.push("../MultiMediaPlayer/main.qml", {
                     "mediaSource": urlPath,
                     "playlist": playlist,
