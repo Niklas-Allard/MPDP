@@ -14,7 +14,9 @@ ScrollView {
         volume: settingsManager.ttsVolume
         rate: settingsManager.ttsRate
         onStateChanged: {
-            if (state === TextToSpeech.Ready) {
+            // Nur einmalig füllen, sobald die Engine bereit ist – nicht nach jeder
+            // Ausgabe (das Neu-Einlesen setzt die Stimme auf den Sprach-Standard zurück)
+            if (state === TextToSpeech.Ready && langCombo.localeList.length === 0) {
                 langCombo.refresh()
             }
         }
@@ -22,8 +24,16 @@ ScrollView {
 
     // availableVoices() liefert nur Stimmen der aktuell gesetzten Locale (Default: Systemsprache) –
     // hier werden die Stimmen aller installierten Sprachen eingesammelt.
-    function getAllVoices() {
+    // Gecacht: Das Durchschalten der Locales setzt die Stimme der Engine jedes
+    // Mal auf die Standardstimme der Sprache zurück (z. B. David statt Zira).
+    // Passiert das während eines Tests, spricht die falsche Stimme.
+    property var _cachedVoices: null
+
+    function getAllVoices(forceReload) {
+        if (!forceReload && root._cachedVoices !== null && root._cachedVoices.length > 0)
+            return root._cachedVoices
         var savedLocale = ttsProbe.locale
+        var savedVoice = ttsProbe.voice
         var locales = ttsProbe.availableLocales()
         var all = []
         for (var i = 0; i < locales.length; i++) {
@@ -31,11 +41,16 @@ ScrollView {
             all = all.concat(ttsProbe.availableVoices())
         }
         ttsProbe.locale = savedLocale
+        ttsProbe.voice = savedVoice
+        root._cachedVoices = all
         return all
     }
 
     function speakTest(text) {
         ttsProbe.stop()
+        // Gewählte Stimme vor jedem Test sicher setzen
+        if (voiceCombo.currentIndex >= 0 && voiceCombo.currentIndex < voiceCombo.voiceList.length)
+            ttsProbe.voice = voiceCombo.voiceList[voiceCombo.currentIndex]
         if (settingsManager.ttsDashPauseEnabled && text.indexOf(" - ") >= 0) {
             var sep = settingsManager.ttsDashPauseLevel === "long" ? ". " : ", "
             text = text.split(" - ").join(sep)
@@ -46,7 +61,7 @@ ScrollView {
     Component.onCompleted: langCombo.refresh()
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 12
 
         RowLayout {
@@ -55,7 +70,9 @@ ScrollView {
                 id: ttHost1
                 HoverHandler { id: ttHost1Hover }
                 text: "Sprachausgabe aktiv"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost1Hover.hovered
                     delay: 500
@@ -75,7 +92,9 @@ ScrollView {
                 id: ttHost2
                 HoverHandler { id: ttHost2Hover }
                 text: "Sprache"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost2Hover.hovered
                     delay: 500
@@ -89,8 +108,8 @@ ScrollView {
 
                 property var localeList: []
 
-                function refresh() {
-                    var voices = root.getAllVoices()
+                function refresh(forceReload) {
+                    var voices = root.getAllVoices(forceReload === true)
                     if (voices.length === 0) return
 
                     // Eindeutige Locales aus den verfügbaren Stimmen ableiten
@@ -143,7 +162,9 @@ ScrollView {
                 id: ttHost3
                 HoverHandler { id: ttHost3Hover }
                 text: "Stimme"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost3Hover.hovered
                     delay: 500
@@ -201,7 +222,9 @@ ScrollView {
                 id: ttHost4
                 HoverHandler { id: ttHost4Hover }
                 text: "Geschwindigkeit"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost4Hover.hovered
                     delay: 500
@@ -216,7 +239,7 @@ ScrollView {
                 value: settingsManager.ttsRate
                 onMoved: settingsManager.ttsRate = value
             }
-            Label { text: rateSlider.value.toFixed(1); Layout.preferredWidth: 50 }
+            Label { text: rateSlider.value.toFixed(1); Layout.preferredWidth: Math.round(font.pixelSize * 3.33) }
         }
 
         RowLayout {
@@ -225,7 +248,9 @@ ScrollView {
                 id: ttHost5
                 HoverHandler { id: ttHost5Hover }
                 text: "Lautstärke"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost5Hover.hovered
                     delay: 500
@@ -240,7 +265,7 @@ ScrollView {
                 value: settingsManager.ttsVolume
                 onMoved: settingsManager.ttsVolume = value
             }
-            Label { text: Math.round(ttsVolSlider.value * 100) + " %"; Layout.preferredWidth: 50 }
+            Label { text: Math.round(ttsVolSlider.value * 100) + " %"; Layout.preferredWidth: Math.round(font.pixelSize * 3.33) }
         }
 
         RowLayout {
@@ -249,7 +274,9 @@ ScrollView {
                 id: ttHost6
                 HoverHandler { id: ttHost6Hover }
                 text: "Pause bei \" - \""
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost6Hover.hovered
                     delay: 500
@@ -268,7 +295,9 @@ ScrollView {
                 id: ttHost7
                 HoverHandler { id: ttHost7Hover }
                 text: "Länge der Pause bei \" - \""
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost7Hover.hovered
                     delay: 500
@@ -295,7 +324,7 @@ ScrollView {
 
         RowLayout {
             Layout.fillWidth: true
-            Label { text: ""; Layout.preferredWidth: 220 }
+            Label { text: ""; Layout.preferredWidth: Math.round(font.pixelSize * 14.67) }
             Button {
                 id: ttHost8
                 text: "Probehören"
@@ -311,7 +340,7 @@ ScrollView {
             Button {
                 id: ttHost9
                 text: "Stimmen aktualisieren"
-                onClicked: langCombo.refresh()
+                onClicked: langCombo.refresh(true)
                 ToolTip {
                     visible: ttHost9.hovered
                     delay: 500
@@ -338,7 +367,9 @@ ScrollView {
                 id: ttHost11
                 HoverHandler { id: ttHost11Hover }
                 text: "Verzögerung vor Sprechen"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost11Hover.hovered
                     delay: 500
@@ -352,7 +383,7 @@ ScrollView {
                 value: settingsManager.clickSpeakDelay
                 onMoved: settingsManager.clickSpeakDelay = value
             }
-            Label { text: Math.round(clickDelaySlider.value) + " ms"; Layout.preferredWidth: 70 }
+            Label { text: Math.round(clickDelaySlider.value) + " ms"; Layout.preferredWidth: Math.round(font.pixelSize * 4.67) }
         }
 
         Item { Layout.fillHeight: true }

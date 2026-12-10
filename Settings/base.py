@@ -5,6 +5,9 @@ class SettingsBase:
     ORG_NAME = "MPDP"
     APP_NAME = "MediaPlayer"
 
+    # Werte, die "Auf Standardwerte zurücksetzen" nicht anfasst (Nutzerinhalte)
+    KEEP_ON_RESET = {"wordPronunciations"}
+
     DEFAULTS = {
         "cardMinWidth": 150,
         "cardMinHeight": 150,
@@ -29,6 +32,7 @@ class SettingsBase:
         "cursorHideTimeout": 5000,
         "autoPlayNext": False,
         "announceNextFile": True,
+        "announceOnResume": True,
         "autoPlayOnOpen": True,
         "screensaverEnabled": True,
         "screensaverTimeout": 120000,
@@ -36,6 +40,11 @@ class SettingsBase:
         "screensaverImageInterval": 5000,
         "wordPronunciations": "[]",
         "tmdbPosterQuality": "w500",
+        "windowMode": "fullscreen",
+        "windowWidth": 1280,
+        "windowHeight": 800,
+        "windowScreen": "",
+        "windowAlwaysOnTop": False,
     }
 
     THEME_PALETTES = {

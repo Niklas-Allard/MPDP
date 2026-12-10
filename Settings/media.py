@@ -7,6 +7,7 @@ class MediaMixin:
     cursorHideTimeoutChanged = Signal()
     autoPlayNextChanged = Signal()
     announceNextFileChanged = Signal()
+    announceOnResumeChanged = Signal()
     autoPlayOnOpenChanged = Signal()
 
     @Property(float, notify=defaultVolumeChanged)
@@ -48,6 +49,14 @@ class MediaMixin:
     @announceNextFile.setter
     def announceNextFile(self, value):
         self._set("announceNextFile", bool(value), self.announceNextFileChanged)
+
+    @Property(bool, notify=announceOnResumeChanged)
+    def announceOnResume(self):
+        return self._get("announceOnResume", bool)
+
+    @announceOnResume.setter
+    def announceOnResume(self, value):
+        self._set("announceOnResume", bool(value), self.announceOnResumeChanged)
 
     @Property(bool, notify=autoPlayOnOpenChanged)
     def autoPlayOnOpen(self):

@@ -26,7 +26,7 @@ ScrollView {
     }
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 12
 
         RowLayout {
@@ -35,7 +35,9 @@ ScrollView {
                 id: ttHost1
                 HoverHandler { id: ttHost1Hover }
                 text: "Bildschirmschoner aktiv"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost1Hover.hovered
                     delay: 500
@@ -54,7 +56,9 @@ ScrollView {
                 id: ttHost2
                 HoverHandler { id: ttHost2Hover }
                 text: "Wartezeit bis Aktivierung"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost2Hover.hovered
                     delay: 500
@@ -76,7 +80,7 @@ ScrollView {
                         ? Math.floor(sec / 60) + " min " + (sec % 60 > 0 ? sec % 60 + " s" : "")
                         : sec + " s"
                 }
-                Layout.preferredWidth: 80
+                Layout.preferredWidth: Math.round(font.pixelSize * 5.33)
             }
         }
 
@@ -86,7 +90,9 @@ ScrollView {
                 id: ttHost3
                 HoverHandler { id: ttHost3Hover }
                 text: "Anzeigedauer pro Bild"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost3Hover.hovered
                     delay: 500
@@ -103,7 +109,7 @@ ScrollView {
             }
             Label {
                 text: (ssIntervalSlider.value / 1000).toFixed(0) + " s"
-                Layout.preferredWidth: 50
+                Layout.preferredWidth: Math.round(font.pixelSize * 3.33)
             }
         }
 
@@ -115,7 +121,9 @@ ScrollView {
                 id: ttHost4
                 HoverHandler { id: ttHost4Hover }
                 text: "Bilderordner"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost4Hover.hovered
                     delay: 500

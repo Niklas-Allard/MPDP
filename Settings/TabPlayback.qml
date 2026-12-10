@@ -7,7 +7,7 @@ ScrollView {
     contentWidth: availableWidth
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 12
 
         RowLayout {
@@ -16,7 +16,9 @@ ScrollView {
                 id: ttHost1
                 HoverHandler { id: ttHost1Hover }
                 text: "Standardlautstärke"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost1Hover.hovered
                     delay: 500
@@ -30,7 +32,7 @@ ScrollView {
                 value: settingsManager.defaultVolume
                 onMoved: settingsManager.defaultVolume = value
             }
-            Label { text: Math.round(defVolSlider.value * 100) + " %"; Layout.preferredWidth: 50 }
+            Label { text: Math.round(defVolSlider.value * 100) + " %"; Layout.preferredWidth: Math.round(font.pixelSize * 3.33) }
         }
 
         RowLayout {
@@ -39,7 +41,9 @@ ScrollView {
                 id: ttHost2
                 HoverHandler { id: ttHost2Hover }
                 text: "Wiedergabe fortsetzen"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost2Hover.hovered
                     delay: 500
@@ -58,7 +62,9 @@ ScrollView {
                 id: ttHost3
                 HoverHandler { id: ttHost3Hover }
                 text: "Cursor ausblenden nach"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost3Hover.hovered
                     delay: 500
@@ -72,7 +78,7 @@ ScrollView {
                 value: settingsManager.cursorHideTimeout
                 onMoved: settingsManager.cursorHideTimeout = value
             }
-            Label { text: (cursorSlider.value / 1000).toFixed(1) + " s"; Layout.preferredWidth: 70 }
+            Label { text: (cursorSlider.value / 1000).toFixed(1) + " s"; Layout.preferredWidth: Math.round(font.pixelSize * 4.67) }
         }
 
         RowLayout {
@@ -81,7 +87,9 @@ ScrollView {
                 id: ttHost4
                 HoverHandler { id: ttHost4Hover }
                 text: "Video sofort abspielen"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost4Hover.hovered
                     delay: 500
@@ -100,7 +108,9 @@ ScrollView {
                 id: ttHost5
                 HoverHandler { id: ttHost5Hover }
                 text: "Nächste Datei automatisch"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost5Hover.hovered
                     delay: 500
@@ -119,7 +129,9 @@ ScrollView {
                 id: ttHost6
                 HoverHandler { id: ttHost6Hover }
                 text: "Nächste Folge ansagen"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost6Hover.hovered
                     delay: 500
@@ -130,6 +142,30 @@ ScrollView {
                 enabled: settingsManager.autoPlayNext && settingsManager.ttsEnabled
                 checked: settingsManager.announceNextFile
                 onToggled: settingsManager.announceNextFile = checked
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                id: ttHost7
+                HoverHandler { id: ttHost7Hover }
+                text: "Titel bei „Fortführen“ ansagen"
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
+                ToolTip {
+                    visible: ttHost7Hover.hovered
+                    delay: 500
+                    text: "Liest beim Klick auf „Fortführen“ (Play-Button im Ordner) den Titel vor.
+Die Wiedergabe startet erst nach der Ansage.
+Nur verfügbar, wenn die Sprachausgabe aktiv ist."
+                }
+            }
+            Switch {
+                enabled: settingsManager.ttsEnabled
+                checked: settingsManager.announceOnResume
+                onToggled: settingsManager.announceOnResume = checked
             }
         }
 

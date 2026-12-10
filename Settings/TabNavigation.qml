@@ -7,7 +7,7 @@ ScrollView {
     contentWidth: availableWidth
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 12
 
         RowLayout {
@@ -16,7 +16,9 @@ ScrollView {
                 id: ttHost1
                 HoverHandler { id: ttHost1Hover }
                 text: "Vorlesen auslösen mit"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost1Hover.hovered
                     delay: 500
@@ -44,7 +46,9 @@ ScrollView {
                 id: ttHost2
                 HoverHandler { id: ttHost2Hover }
                 text: "Öffnen/Navigieren mit"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost2Hover.hovered
                     delay: 500
@@ -72,7 +76,9 @@ ScrollView {
                 id: ttHost3
                 HoverHandler { id: ttHost3Hover }
                 text: "Hover-Verzögerung"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost3Hover.hovered
                     delay: 500
@@ -89,7 +95,7 @@ ScrollView {
             }
             Label {
                 text: (hoverDelaySlider.value / 1000).toFixed(1) + " s"
-                Layout.preferredWidth: 70
+                Layout.preferredWidth: Math.round(font.pixelSize * 4.67)
                 opacity: hoverDelaySlider.enabled ? 1.0 : 0.5
             }
         }
@@ -100,7 +106,9 @@ ScrollView {
                 id: ttHost4
                 HoverHandler { id: ttHost4Hover }
                 text: "Versteckte Dateien zeigen"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost4Hover.hovered
                     delay: 500
@@ -119,7 +127,9 @@ ScrollView {
                 id: ttHost5
                 HoverHandler { id: ttHost5Hover }
                 text: "Deaktivierte Blättern-Buttons ausblenden"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost5Hover.hovered
                     delay: 500
@@ -138,7 +148,9 @@ ScrollView {
                 id: ttHost6
                 HoverHandler { id: ttHost6Hover }
                 text: "Shuffle-Button außerhalb von Serien komplett ausblenden"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost6Hover.hovered
                     delay: 500
@@ -157,7 +169,9 @@ ScrollView {
                 id: ttHost7
                 HoverHandler { id: ttHost7Hover }
                 text: "Sortierung"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost7Hover.hovered
                     delay: 500

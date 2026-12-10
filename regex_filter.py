@@ -2,6 +2,31 @@ import re
 from PySide6.QtCore import QObject, Slot, Signal
 
 
+# Feste Aussprache-Korrekturen, die VOR den Regeln des Nutzers angewendet werden.
+# Sie betreffen nur die Sprachausgabe – angezeigt wird weiterhin der Originaltext.
+#   - Abkürzungen mit Punkt: die deutsche Stimme buchstabiert sonst ("MR Hublot")
+#     bzw. macht nach dem Punkt eine Satzpause.
+#   - "Buh": die Windows-Stimme liest das als englisches "but" ("Hui Bat").
+BUILTIN_SPEECH_RULES: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"\bMrs\.(?=\s|$)"), "Misses"),
+    (re.compile(r"\bMr\.(?=\s|$)"), "Mister"),
+    (re.compile(r"\bMs\.(?=\s|$)"), "Miss"),
+    (re.compile(r"\bDr\.(?=\s|$)"), "Doktor"),
+    (re.compile(r"\bProf\.(?=\s|$)"), "Professor"),
+    (re.compile(r"\bSt\.(?=\s|$)"), "Sankt"),
+    (re.compile(r"\bNr\.(?=\s|$)"), "Nummer"),
+    (re.compile(r"\bBd\.(?=\s|$)"), "Band"),
+    (re.compile(r"\bvs\.(?=\s|$)"), "versus"),
+    (re.compile(r"\bBuh\b"), "Buuh"),
+]
+
+
+def apply_builtin_rules(text: str) -> str:
+    for pattern, replacement in BUILTIN_SPEECH_RULES:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 class RegexFilter(QObject):
     """Applies a list of regex substitution rules sequentially to TTS text."""
 
@@ -13,6 +38,7 @@ class RegexFilter(QObject):
 
     @Slot(str, result=str)
     def apply(self, text: str) -> str:
+        text = apply_builtin_rules(text)
         for rule in self._sm.get_regex_rules():
             pattern = rule.get("pattern", "")
             replacement = rule.get("replacement", "")

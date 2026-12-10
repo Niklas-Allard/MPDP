@@ -45,7 +45,7 @@ jobs:
         run: |
           python -m venv .venv313
           .venv313\Scripts\python.exe -m pip install --upgrade pip
-          .venv313\Scripts\python.exe -m pip install PySide6 "Nuitka==4.1"
+          .venv313\Scripts\python.exe -m pip install PySide6 "Nuitka==4.1" keyring
 
       - name: Qt-Ressourcen kompilieren (resources.rcc)
         shell: pwsh
@@ -131,7 +131,7 @@ jobs:
         run: |
           python -m venv .venv313
           .venv313\Scripts\python.exe -m pip install --upgrade pip
-          .venv313\Scripts\python.exe -m pip install PySide6 "Nuitka==4.1"
+          .venv313\Scripts\python.exe -m pip install PySide6 "Nuitka==4.1" keyring
 
       - name: Qt-Ressourcen kompilieren (resources.rcc)
         shell: pwsh
@@ -210,7 +210,7 @@ jobs:
         run: |
           python3 -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install PySide6 "Nuitka==4.1"
+          .venv/bin/pip install PySide6 "Nuitka==4.1" keyring
 
       - name: Qt-Ressourcen kompilieren (resources.rcc)
         run: |
@@ -280,7 +280,7 @@ jobs:
         run: |
           python3 -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install PySide6 "Nuitka==4.1"
+          .venv/bin/pip install PySide6 "Nuitka==4.1" keyring
 
       - name: Qt-Ressourcen kompilieren (resources.rcc)
         run: |
@@ -422,7 +422,7 @@ jobs:
         run: |
           python3 -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install PySide6 "Nuitka==4.1"
+          .venv/bin/pip install PySide6 "Nuitka==4.1" keyring
 
       - name: Qt-Ressourcen kompilieren (resources.rcc)
         run: |
@@ -513,7 +513,7 @@ jobs:
 
             python3 -m venv .venv
             .venv/bin/pip install --upgrade pip
-            .venv/bin/pip install PySide6 "Nuitka==4.1"
+            .venv/bin/pip install PySide6 "Nuitka==4.1" keyring
 
             RCC=$(.venv/bin/python3 -c "import PySide6, os; print(os.path.join(os.path.dirname(PySide6.__file__), 'rcc'))")
             if [ -f "$RCC" ]; then

@@ -17,6 +17,7 @@ ScrollView {
     property int    analysisTotal:  0
     property int    analysisFound:  0
     property var    missingList:    []
+    property string bulkMessage:    ""      // letzte Statusmeldung des Massen-Downloads
     property bool   analysisRun:    false   // wurde Analyse schon einmal ausgeführt?
 
     readonly property var posterSizeKeys: ["w92", "w154", "w185", "w342", "w500", "w780", "original"]
@@ -39,7 +40,10 @@ ScrollView {
     Connections {
         target: tmdbManager
 
-        function onStatus_changed(msg) { apiKeyStatus.text = msg }
+        function onStatus_changed(msg) {
+            apiKeyStatus.text = msg
+            if (root.bulkRunning) root.bulkMessage = msg
+        }
 
         function onBulk_progress(current, total, name) {
             root.bulkRunning = true
@@ -73,7 +77,7 @@ ScrollView {
     }
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 20
 
         // API-Key
@@ -91,7 +95,6 @@ ScrollView {
                     text: "Kostenlosen API-Key auf themoviedb.org/settings/api erstellen."
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
-                    font.pixelSize: 13 * settingsManager.fontScale
                     color: settingsManager.colorText
                     ToolTip {
                         visible: ttHost1Hover.hovered
@@ -107,30 +110,33 @@ ScrollView {
                     TextField {
                         id: apiKeyField
                         Layout.fillWidth: true
-                        placeholderText: "API-Key (v3 auth) eingeben…"
+                        placeholderText: "API-Key (v3) oder Lese-Token (v4) eingeben…"
                         echoMode: root.showKey ? TextInput.Normal : TextInput.Password
-                        font.pixelSize: 14 * settingsManager.fontScale
                         onAccepted: tmdbManager.save_api_key(text)
                     }
 
                     Button {
                         text: root.showKey ? "Verbergen" : "Anzeigen"
-                        font.pixelSize: 13 * settingsManager.fontScale
                         onClicked: root.showKey = !root.showKey
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                     }
 
                     Button {
                         text: "Speichern"
-                        font.pixelSize: 13 * settingsManager.fontScale
                         enabled: apiKeyField.text.length > 0
                         onClicked: tmdbManager.save_api_key(apiKeyField.text)
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                     }
 
                     Button {
+                        text: "Verbindung testen"
+                        enabled: tmdbManager.hasApiKey
+                        onClicked: tmdbManager.test_connection()
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    }
+
+                    Button {
                         text: "Löschen"
-                        font.pixelSize: 13 * settingsManager.fontScale
                         visible: apiKeyField.text.length > 0
                         onClicked: {
                             apiKeyField.text = ""
@@ -144,14 +150,14 @@ ScrollView {
                     id: apiKeyStatus
                     text: ""
                     color: settingsManager.colorAccent
-                    font.pixelSize: 12 * settingsManager.fontScale
+                    font.pixelSize: Math.round(root.font.pixelSize * 0.85)
                 }
 
                 Label {
                     text: "Der API-Key wird sicher im Windows Credential Manager gespeichert."
                     color: settingsManager.colorText
                     opacity: 0.65
-                    font.pixelSize: 12 * settingsManager.fontScale
+                    font.pixelSize: Math.round(root.font.pixelSize * 0.85)
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
@@ -173,7 +179,6 @@ ScrollView {
                     text: "Qualität der heruntergeladenen Poster. Höhere Qualität = größere Dateigröße."
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
-                    font.pixelSize: 13 * settingsManager.fontScale
                     color: settingsManager.colorText
                     ToolTip {
                         visible: ttHost2Hover.hovered
@@ -185,7 +190,6 @@ ScrollView {
                 ComboBox {
                     id: qualityCombo
                     model: root.posterSizeLabels
-                    font.pixelSize: 14 * settingsManager.fontScale
                     Layout.fillWidth: true
                     onActivated: {
                         settingsManager.tmdbPosterQuality = root.posterSizeKeys[currentIndex]
@@ -214,17 +218,15 @@ ScrollView {
                           "Ordner mit vorhandenem Poster werden übersprungen."
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
-                    font.pixelSize: 13 * settingsManager.fontScale
                     color: settingsManager.colorText
                 }
 
                 Button {
                     id: bulkDownloadButton
                     text: root.bulkRunning ? "Abbrechen" : "Alle Poster herunterladen"
-                    font.pixelSize: 14 * settingsManager.fontScale
-                    enabled: tmdbManager.has_api_key()
+                    enabled: tmdbManager.hasApiKey
                     ToolTip {
-                        visible: !tmdbManager.has_api_key() && bulkDownloadButton.hovered
+                        visible: !tmdbManager.hasApiKey && bulkDownloadButton.hovered
                         text: "Bitte zuerst einen API-Key eingeben."
                     }
                     onClicked: {
@@ -232,6 +234,7 @@ ScrollView {
                             tmdbManager.cancel_bulk_download()
                         } else {
                             root.bulkSummary  = ""
+                            root.bulkMessage  = ""
                             root.bulkProgress = 0.0
                             root.bulkCurrent  = ""
                             root.bulkRunning  = true
@@ -253,8 +256,15 @@ ScrollView {
                     visible: root.bulkCurrent.length > 0
                     text: root.bulkCurrent
                     color: settingsManager.colorText
-                    font.pixelSize: 13 * settingsManager.fontScale
                     elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+
+                Label {
+                    visible: root.bulkMessage.length > 0
+                    text: root.bulkMessage
+                    color: settingsManager.colorText
+                    wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
 
@@ -262,7 +272,6 @@ ScrollView {
                     visible: root.bulkSummary.length > 0
                     text: root.bulkSummary
                     color: settingsManager.colorAccent
-                    font.pixelSize: 13 * settingsManager.fontScale
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
@@ -282,7 +291,6 @@ ScrollView {
                     text: "Zeigt an, welche Ordner in den Hauptverzeichnissen noch kein Poster haben."
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
-                    font.pixelSize: 13 * settingsManager.fontScale
                     color: settingsManager.colorText
                 }
 
@@ -291,7 +299,6 @@ ScrollView {
 
                     Button {
                         text: "Analyse starten"
-                        font.pixelSize: 14 * settingsManager.fontScale
                         enabled: !root.analyzing && !root.bulkRunning
                         onClicked: {
                             root.analyzing   = true
@@ -305,14 +312,13 @@ ScrollView {
                     BusyIndicator {
                         running: root.analyzing
                         visible: root.analyzing
-                        width: 24; height: 24
+                        width: root.font.pixelSize * 1.6; height: width
                     }
                 }
 
                 // Zusammenfassung
                 Label {
                     visible: root.analysisRun
-                    font.pixelSize: 14 * settingsManager.fontScale
                     font.bold: true
                     color: root.missingList.length === 0
                            ? settingsManager.colorAccent
@@ -332,7 +338,7 @@ ScrollView {
                 Rectangle {
                     visible: root.analysisRun && root.missingList.length > 0
                     Layout.fillWidth: true
-                    height: Math.min(root.missingList.length, 8) * 32 + 2
+                    height: Math.min(root.missingList.length, 8) * Math.round(root.font.pixelSize * 2.2) + 2
                     color: settingsManager.colorBase
                     border.color: settingsManager.colorCardBorder
                     radius: 4
@@ -348,7 +354,7 @@ ScrollView {
 
                         delegate: Rectangle {
                             width: missingListView.width
-                            height: 32
+                            height: Math.round(root.font.pixelSize * 2.2)
                             color: index % 2 === 0
                                    ? "transparent"
                                    : Qt.rgba(0, 0, 0, settingsManager.theme === "dark" ? 0.15 : 0.04)
@@ -362,7 +368,6 @@ ScrollView {
                                 Label {
                                     text: modelData.name
                                     color: settingsManager.colorText
-                                    font.pixelSize: 13 * settingsManager.fontScale
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -371,8 +376,8 @@ ScrollView {
                                     text: modelData.parent
                                     color: settingsManager.colorText
                                     opacity: 0.5
-                                    font.pixelSize: 12 * settingsManager.fontScale
-                                    Layout.preferredWidth: 100
+                                    font.pixelSize: Math.round(root.font.pixelSize * 0.85)
+                                    Layout.preferredWidth: Math.round(font.pixelSize * 6.67)
                                     horizontalAlignment: Text.AlignRight
                                     elide: Text.ElideLeft
                                 }
@@ -389,17 +394,16 @@ ScrollView {
                     Label {
                         text: "Direkt alle fehlenden Poster herunterladen:"
                         color: settingsManager.colorText
-                        font.pixelSize: 13 * settingsManager.fontScale
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                     }
 
                     Button {
                         text: root.bulkRunning ? "Läuft…" : "Herunterladen"
-                        font.pixelSize: 13 * settingsManager.fontScale
-                        enabled: !root.bulkRunning && !root.analyzing && tmdbManager.has_api_key()
+                        enabled: !root.bulkRunning && !root.analyzing && tmdbManager.hasApiKey
                         onClicked: {
                             root.bulkSummary  = ""
+                            root.bulkMessage  = ""
                             root.bulkProgress = 0.0
                             root.bulkCurrent  = ""
                             root.bulkRunning  = true

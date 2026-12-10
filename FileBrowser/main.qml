@@ -16,6 +16,10 @@ Item {
     property bool shuffleEnabled: false
 
     Component.onCompleted: {
+        // Ordner ohne geladenen Inhalt (z. B. von außen übergeben) nachladen
+        if (root.folderData && root.folderData.path && !root.folderData.children) {
+            root.folderData = fileManager.path_to_dict(root.folderData.path)
+        }
         root.updateLastPlayed()
         root.updateShuffleEnabled()
         root.restoreCurrentPage()
@@ -116,7 +120,15 @@ Item {
         volume: settingsManager.ttsVolume
         rate: settingsManager.ttsRate
         Component.onCompleted: root.applyTtsVoice()
+        onSayingWord: function(word, id, start, length) { root._onSayingWord(start, length) }
         onStateChanged: {
+            if (state === TextToSpeech.Speaking || state === TextToSpeech.Synthesizing)
+                root._skipNextReady = false
+            // Ready aus einer gewollten Unterbrechung (_advanceEarly) ignorieren
+            if (state === TextToSpeech.Ready && root._skipNextReady) {
+                root._skipNextReady = false
+                return
+            }
             if ((state === TextToSpeech.Ready || state === TextToSpeech.Error)
                     && root._ttsQueue.length > 0) {
                 root.speakNextFromQueue()
@@ -125,6 +137,37 @@ Item {
     }
 
     property var _ttsQueue: []
+
+    // ── Pausen zwischen Teilstücken verkürzen ────────────────────────────────
+    // Die Windows-Stimme hängt an jede Ausgabe ca. 0,9 s Stille an. Bei
+    // Wörtern mit eigener Stimme (Aussprache-Liste) wird der Text in mehrere
+    // Ausgaben zerlegt – dadurch entstanden lange Pausen. Sobald das letzte Wort
+    // eines Teilstücks gesprochen wird, startet das nächste nach der geschätzten
+    // Wortdauer und unterbricht so die angehängte Stille.
+    property string _currentSegText: ""
+    property bool _skipNextReady: false
+
+    function _onSayingWord(start, length) {
+        var rest = root._currentSegText.substring(start + length)
+        if (/[0-9A-Za-zÀ-ÖØ-öø-ÿ]/.test(rest)) return   // nicht das letzte Wort
+        if (!(root._ttsQueue.length > 0)) return
+        var r = tts.rate
+        var speed = r >= 0 ? 1 + r : 1 + r * 0.5
+        earlyNextTimer.interval = Math.round((100 + 70 * Math.max(1, length)) / speed)
+        earlyNextTimer.restart()
+    }
+
+    Timer {
+        id: earlyNextTimer
+        repeat: false
+        onTriggered: root._advanceEarly()
+    }
+
+    function _advanceEarly() {
+        if (root._ttsQueue.length === 0) return
+        root._skipNextReady = true
+        root.speakNextFromQueue()
+    }
     property var _cachedVoices: null
 
     // availableVoices() liefert nur Stimmen der aktuell gesetzten Locale (Default: Systemsprache) –
@@ -204,7 +247,9 @@ Item {
 
     function speakNextFromQueue() {
         if (root._ttsQueue.length === 0) return
+        earlyNextTimer.stop()
         var item = root._ttsQueue.shift()
+        root._currentSegText = item.text
         if (item.voice) {
             root.applyVoiceByName(item.voice)
         } else {
@@ -242,6 +287,8 @@ Item {
     function speakIfEnabled(text) {
         if (!settingsManager.ttsEnabled) return
         text = regexFilter.apply(text)
+        earlyNextTimer.stop()
+        root._skipNextReady = false
         tts.stop()
         root._ttsQueue = []
 
@@ -313,8 +360,9 @@ Item {
                     function openItem() {
                         if (modelData.type === "directory") {
                             console.log("Opened Directory", modelData.name)
+                            // Inhalt erst jetzt laden (path_to_dict liest nur eine Ebene)
                             root.StackView.view.push("main.qml", {
-                                "folderData": modelData
+                                "folderData": fileManager.path_to_dict(modelData.path)
                             })
                         } else if (modelData.path) {
                             var urlPath = "file:///" + modelData.path.replace(/\\/g, "/")
@@ -564,13 +612,13 @@ Item {
                         playlist.push("file:///" + siblings[i].path.replace(/\\/g, "/"))
                     }
                 }
-                var fileName = filePath.split("/").pop()
-                var dotIdx = fileName.lastIndexOf(".")
-                root.speakIfEnabled(dotIdx > 0 ? fileName.substring(0, dotIdx) : fileName)
+                // Titel sagt der Player selbst an und startet erst danach
+                // (Einstellung "Titel bei Fortführen ansagen")
                 root.StackView.view.push("../MultiMediaPlayer/main.qml", {
                     "mediaSource": urlPath,
                     "playlist": playlist,
-                    "playlistIndex": startIndex
+                    "playlistIndex": startIndex,
+                    "announceOnStart": true
                 })
             }
             HoverHandler {

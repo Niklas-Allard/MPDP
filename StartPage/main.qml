@@ -22,7 +22,15 @@ Item {
         volume: settingsManager.ttsVolume
         rate: settingsManager.ttsRate
         Component.onCompleted: startPage.applyTtsVoice()
+        onSayingWord: function(word, id, start, length) { startPage._onSayingWord(start, length) }
         onStateChanged: {
+            if (state === TextToSpeech.Speaking || state === TextToSpeech.Synthesizing)
+                startPage._skipNextReady = false
+            // Ready aus einer gewollten Unterbrechung (_advanceEarly) ignorieren
+            if (state === TextToSpeech.Ready && startPage._skipNextReady) {
+                startPage._skipNextReady = false
+                return
+            }
             if ((state === TextToSpeech.Ready || state === TextToSpeech.Error)
                     && startPage._ttsQueue.length > 0) {
                 startPage.speakNextFromQueue()
@@ -31,6 +39,37 @@ Item {
     }
 
     property var _ttsQueue: []
+
+    // ── Pausen zwischen Teilstücken verkürzen ────────────────────────────────
+    // Die Windows-Stimme hängt an jede Ausgabe ca. 0,9 s Stille an. Bei
+    // Wörtern mit eigener Stimme (Aussprache-Liste) wird der Text in mehrere
+    // Ausgaben zerlegt – dadurch entstanden lange Pausen. Sobald das letzte Wort
+    // eines Teilstücks gesprochen wird, startet das nächste nach der geschätzten
+    // Wortdauer und unterbricht so die angehängte Stille.
+    property string _currentSegText: ""
+    property bool _skipNextReady: false
+
+    function _onSayingWord(start, length) {
+        var rest = startPage._currentSegText.substring(start + length)
+        if (/[0-9A-Za-zÀ-ÖØ-öø-ÿ]/.test(rest)) return   // nicht das letzte Wort
+        if (!(startPage._ttsQueue.length > 0)) return
+        var r = tts.rate
+        var speed = r >= 0 ? 1 + r : 1 + r * 0.5
+        earlyNextTimer.interval = Math.round((100 + 70 * Math.max(1, length)) / speed)
+        earlyNextTimer.restart()
+    }
+
+    Timer {
+        id: earlyNextTimer
+        repeat: false
+        onTriggered: startPage._advanceEarly()
+    }
+
+    function _advanceEarly() {
+        if (startPage._ttsQueue.length === 0) return
+        startPage._skipNextReady = true
+        startPage.speakNextFromQueue()
+    }
     property var _cachedVoices: null
 
     // availableVoices() liefert nur Stimmen der aktuell gesetzten Locale (Default: Systemsprache) –
@@ -110,7 +149,9 @@ Item {
 
     function speakNextFromQueue() {
         if (startPage._ttsQueue.length === 0) return
+        earlyNextTimer.stop()
         var item = startPage._ttsQueue.shift()
+        startPage._currentSegText = item.text
         if (item.voice) {
             startPage.applyVoiceByName(item.voice)
         } else {
@@ -127,6 +168,8 @@ Item {
     function speakIfEnabled(text) {
         if (!settingsManager.ttsEnabled) return
         text = regexFilter.apply(text)
+        earlyNextTimer.stop()
+        startPage._skipNextReady = false
         tts.stop()
         startPage._ttsQueue = []
 
@@ -140,6 +183,40 @@ Item {
         startPage._ttsQueue = startPage.buildTtsSegments(text, wordProns)
 
         if (startPage._ttsQueue.length > 0) startPage.speakNextFromQueue()
+    }
+
+    // Ordner erst öffnen, wenn die Ansage hörbar begonnen hat. Das Laden des
+    // Ordners blockiert kurz die Oberfläche – vorher gestartet, würde die
+    // Ansage erst nach dem Seitenwechsel kommen.
+    property string _pendingOpenPath: ""
+    property int _openWaitMs: 0
+    property bool _waitForSpeech: false
+
+    function openFolder(path, waitForSpeech) {
+        startPage._pendingOpenPath = path
+        startPage._openWaitMs = 0
+        startPage._waitForSpeech = waitForSpeech
+        openDelayTimer.restart()
+    }
+
+    Timer {
+        id: openDelayTimer
+        interval: 25
+        repeat: true
+        onTriggered: {
+            startPage._openWaitMs += interval
+            var speechStarted = tts.state === TextToSpeech.Speaking
+                    || tts.state === TextToSpeech.Error
+            // Spätestens nach 1,5 s öffnen, falls die Sprachausgabe hängt
+            if (!startPage._waitForSpeech || speechStarted || startPage._openWaitMs >= 1500) {
+                stop()
+                var path = startPage._pendingOpenPath
+                startPage._pendingOpenPath = ""
+                if (path)
+                    startPage.StackView.view.push("../FileBrowser/main.qml",
+                        { folderData: fileManager.path_to_dict(path) })
+            }
+        }
     }
 
     // Header mit aktuellem Pfad/Namen
@@ -177,6 +254,7 @@ Item {
             model: mainDirs
 
             delegate: Rectangle {
+                id: card
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 // Cover-Verhältnis 2:3 (Bild ist 2 breit zu 3 hoch).
@@ -213,8 +291,15 @@ Item {
                     property string pendingSpeak: ""
 
                     function openItem() {
-                        parent.parent.parent.parent.push("../FileBrowser/main.qml",
-                            { folderData: fileManager.path_to_dict(modelData.path) })
+                        // Ausstehende Ansage SOFORT sprechen – nicht erst, nachdem der
+                        // (evtl. große) Ordner geladen und die Seite gewechselt wurde.
+                        var waitForSpeech = false
+                        if (speakTimer.running) {
+                            speakTimer.stop()
+                            startPage.speakIfEnabled(mouseAreaCard.pendingSpeak)
+                            waitForSpeech = settingsManager.ttsEnabled
+                        }
+                        startPage.openFolder(modelData.path, waitForSpeech)
                     }
 
                     Timer {
@@ -260,7 +345,6 @@ Item {
                             speakTimer.restart()
                         }
                         if (settingsManager.openTrigger === "singleClick") {
-                            speakTimer.stop()
                             openItem()
                         }
                     }
@@ -294,7 +378,10 @@ Item {
                         font.pixelSize: 14 * settingsManager.fontScale
                         Layout.alignment: Qt.AlignHCenter
                         elide: Text.ElideRight
-                        Layout.maximumWidth: parent.width
+                        // Breite der Karte (nicht der ColumnLayout selbst – die richtet
+                        // sich nach ihrem Inhalt, sodass "Hörspiele" auf Emoji-Breite
+                        // gekürzt wurde)
+                        Layout.maximumWidth: card.width - 10
                         color: settingsManager.colorCardText
                     }
                 }

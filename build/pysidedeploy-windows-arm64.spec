@@ -20,7 +20,7 @@ android_packages = buildozer==1.5.0,cython==0.29.33
 
 [qt]
 
-qml_files = main.qml,StartPage/main.qml,FileBrowser/main.qml,MultiMediaPlayer/main.qml,Settings/main.qml
+qml_files = main.qml,StartPage/main.qml,FileBrowser/main.qml,MultiMediaPlayer/main.qml,Settings/main.qml,TMDB/main.qml,Screensaver/main.qml
 excluded_qml_plugins = QtCharts,QtSensors,QtWebEngine,QtWebView,Qt3D,QtLocation,QtQuick3D,QtDataVisualization
 modules = Core,Gui,Qml,Quick,QuickControls2,Multimedia,TextToSpeech,Concurrent,Network
 plugins = accessiblebridge,generic,iconengines,imageformats,multimedia,platforminputcontexts,platforms,platformthemes,qmllint,qmltooling,scenegraph,tls,texttospeech
@@ -39,7 +39,7 @@ mode = standalone
 # Windows ARM64: Nuitka erkennt die Zielarchitektur aus der Python-Installation.
 # Wird mit ARM64-Python ausgefuehrt -> erzeugt ARM64-Binary.
 # --force-dll-dependency-cache-update  Windows-spezifisch
-extra_args = --quiet --noinclude-qt-translations --include-data-files=resources.rcc=resources.rcc --include-data-dir=database=database --include-data-dir=icons=icons --include-data-dir=StartPage=StartPage --include-data-dir=FileBrowser=FileBrowser --include-data-dir=MultiMediaPlayer=MultiMediaPlayer --include-data-dir=Settings=Settings --force-dll-dependency-cache-update
+extra_args = --quiet --noinclude-qt-translations --include-data-files=resources.rcc=resources.rcc --include-data-dir=database=database --include-data-dir=icons=icons --include-data-dir=StartPage=StartPage --include-data-dir=FileBrowser=FileBrowser --include-data-dir=MultiMediaPlayer=MultiMediaPlayer --include-data-dir=Settings=Settings --include-data-dir=TMDB=TMDB --include-data-dir=Screensaver=Screensaver --force-dll-dependency-cache-update
 
 [buildozer]
 

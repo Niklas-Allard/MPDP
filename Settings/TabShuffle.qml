@@ -36,7 +36,7 @@ ScrollView {
     }
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 20
 
         Label {
@@ -64,7 +64,7 @@ ScrollView {
                         spacing: 8
 
                         Label {
-                            Layout.preferredWidth: 160
+                            Layout.preferredWidth: Math.round(font.pixelSize * 10.67)
                             text: modelData.name
                             elide: Text.ElideRight
                             color: settingsManager.colorText
@@ -97,7 +97,7 @@ ScrollView {
 
                     TextField {
                         id: newNameField
-                        Layout.preferredWidth: 160
+                        Layout.preferredWidth: Math.round(font.pixelSize * 10.67)
                         placeholderText: "Name (z. B. Serienname)"
                     }
 
