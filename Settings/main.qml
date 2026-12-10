@@ -86,6 +86,7 @@ Control {
             TabButton { text: "Text-Filter"; width: implicitWidth + 24 }
             TabButton { text: "Shuffle"; width: implicitWidth + 24 }
             TabButton { text: "TMDB"; width: implicitWidth + 24 }
+            TabButton { text: "Fenster"; width: implicitWidth + 24 }
         }
 
         StackLayout {
@@ -107,6 +108,7 @@ Control {
             TabTextFilter          {}
             TabShuffle             {}
             TabTMDB                {}
+            TabWindow              {}
         }
 
         RowLayout {
@@ -168,7 +170,7 @@ Control {
 
             Label {
                 width: parent.width
-                text: "Darstellung, Sprachausgabe, Navigation, Wiedergabe und Bildschirmschoner " +
+                text: "Darstellung, Sprachausgabe, Navigation, Wiedergabe, Bildschirmschoner und Fenster " +
                       "werden auf die Standardwerte gesetzt.\n\n" +
                       "Verzeichnisse, Aussprache-Liste, Text-Filter und Shuffle-Ordner bleiben erhalten.\n\n" +
                       "Das lässt sich nicht rückgängig machen."

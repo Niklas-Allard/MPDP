@@ -40,6 +40,11 @@ class SettingsBase:
         "screensaverImageInterval": 5000,
         "wordPronunciations": "[]",
         "tmdbPosterQuality": "w500",
+        "windowMode": "fullscreen",
+        "windowWidth": 1280,
+        "windowHeight": 800,
+        "windowScreen": "",
+        "windowAlwaysOnTop": False,
     }
 
     THEME_PALETTES = {

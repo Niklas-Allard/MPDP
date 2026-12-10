@@ -11,10 +11,12 @@ from Settings.regex_rules import RegexRulesMixin
 from Settings.word_pronunciation import WordPronunciationMixin
 from Settings.shuffle import ShuffleMixin
 from Settings.tmdb import TmdbMixin
+from Settings.window import WindowMixin
 
 
 class SettingsManager(
     TmdbMixin,
+    WindowMixin,
     AppearanceMixin,
     TTSMixin,
     WordPronunciationMixin,
@@ -57,5 +59,7 @@ class SettingsManager(
             self.screensaverEnabledChanged, self.screensaverTimeoutChanged,
             self.screensaverImageDirectoryChanged, self.screensaverImageIntervalChanged,
             self.tmdbPosterQualityChanged,
+            self.windowModeChanged, self.windowWidthChanged, self.windowHeightChanged,
+            self.windowScreenChanged, self.windowAlwaysOnTopChanged,
         ]:
             sig.emit()
