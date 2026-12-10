@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtCore import QResource, QFile, QCoreApplication
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -21,6 +21,9 @@ if __name__ == "__main__":
     QCoreApplication.setApplicationName(SettingsManager.APP_NAME)
 
     app = QGuiApplication(sys.argv)
+    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "icons" / "app.png")))
+    # Wayland/Linux: verbindet das Fenster mit der .desktop-Datei (Icon in der Taskleiste)
+    QGuiApplication.setDesktopFileName("io.github.niklas_allard.MPDP")
 
     # Material-Stil: honoriert die palette/Material-Attached-Properties und
     # liefert damit konsistenten Hell-/Dunkel-/Kontrast-Modus über alle Controls.

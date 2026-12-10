@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.niklas_allard.MPDP</id>
+  <name>MPDP</name>
+  <summary>Accessible media player with speech output</summary>
+  <summary xml:lang="de">Barrierearmer Medienspieler mit Sprachausgabe</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <developer id="io.github.niklas_allard">
+    <name>Niklas Allard</name>
+  </developer>
+  <description>
+    <p>
+      MPDP (Media Player For Disabled People) is a media player with large tiles,
+      simple navigation and speech output for folder and file names.
+    </p>
+    <p xml:lang="de">
+      MPDP (Media Player For Disabled People) ist ein Medienspieler mit großen Kacheln,
+      einfacher Navigation und Sprachausgabe für Ordner- und Dateinamen.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.niklas_allard.MPDP.desktop</launchable>
+  <url type="homepage">https://niklas-allard.github.io/MPDP/</url>
+  <url type="vcs-browser">https://github.com/Niklas-Allard/MPDP</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.0.0" date="2026-12-10"/>
+  </releases>
+</component>

@@ -45,7 +45,8 @@ Item {
     // Sprachausgabe für die Ansage der nächsten Folge
     TextToSpeech {
         id: tts
-        engine: "winrt"
+        // Windows: WinRT-Stimmen, Linux: speech-dispatcher
+        engine: Qt.platform.os === "windows" ? "winrt" : "speechd"
         volume: settingsManager ? settingsManager.ttsVolume : 1.0
         rate: settingsManager ? settingsManager.ttsRate : 0.0
         Component.onCompleted: multiMediaPlayerPage.applyTtsVoice()

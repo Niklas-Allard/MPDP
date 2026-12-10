@@ -1,4 +1,5 @@
-from PySide6.QtCore import QObject, Slot, Signal
+from PySide6.QtCore import QObject, Slot, Signal, QStandardPaths
+import shutil
 import sqlite3
 import random
 from pathlib import Path
@@ -8,11 +9,31 @@ class Media_DB(QObject):
 
     def __init__(self):
         super().__init__()
-        db_path = Path(__file__).resolve().parent / "database" / "media.sqlite"
-        db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._db_path = str(db_path)
+        self._db_path = str(self._resolve_db_path())
 
         self._init_schema()
+
+    @staticmethod
+    def _resolve_db_path() -> Path:
+        """Datenbank im Benutzer-Datenordner ablegen.
+
+        Installiert (Program Files, Flatpak, Nix) ist der Programmordner
+        schreibgeschützt. Eine vorhandene Datenbank aus dem alten Ort neben
+        dem Programm wird beim ersten Start einmalig übernommen.
+        """
+        legacy = Path(__file__).resolve().parent / "database" / "media.sqlite"
+        base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
+        if not base:
+            legacy.parent.mkdir(parents=True, exist_ok=True)
+            return legacy
+        db_path = Path(base) / "media.sqlite"
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        if not db_path.exists() and legacy.is_file():
+            try:
+                shutil.copy2(legacy, db_path)
+            except OSError:
+                pass
+        return db_path
 
     def _init_schema(self):
         with sqlite3.connect(self._db_path) as con:

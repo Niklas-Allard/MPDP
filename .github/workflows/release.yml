@@ -1,0 +1,158 @@
+name: Build & Release
+
+# Tag "v1.2.3" pushen  -> alles bauen und als GitHub-Release veröffentlichen
+# Pull Request / manuell -> alles bauen, Dateien nur als Workflow-Artefakte
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────
+  # Versionsnummer: v1.2.3 -> 1.2.3, sonst 0.0.0-dev.<commit>
+  # ─────────────────────────────────────────────────────────────────────────
+  version:
+    name: Version bestimmen
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=0.0.0-dev.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Windows x64: Ordner-Build -> portables ZIP + Inno-Setup-Installer
+  # ─────────────────────────────────────────────────────────────────────────
+  windows:
+    name: Windows x64 (Installer + ZIP)
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+          cache: pip
+
+      - name: Inno Setup bereitstellen
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Bauen (pyside6-deploy + Inno Setup)
+        shell: pwsh
+        run: ./packaging/windows/build.ps1 -Version "${{ needs.version.outputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/release/*
+          if-no-files-found: error
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Linux: Flatpak-Bundle (x86_64)
+  # ─────────────────────────────────────────────────────────────────────────
+  flatpak:
+    name: Linux Flatpak (x86_64)
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10
+      options: --privileged
+    env:
+      BUNDLE: MPDP-${{ needs.version.outputs.version }}-x86_64.flatpak
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version in AppStream-Metadaten eintragen
+        run: |
+          sed -i "s|<release version=\"[^\"]*\" date=\"[^\"]*\"/>|<release version=\"${{ needs.version.outputs.version }}\" date=\"$(date +%F)\"/>|" \
+            packaging/linux/io.github.niklas_allard.MPDP.metainfo.xml
+
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: packaging/flatpak/io.github.niklas_allard.MPDP.yml
+          bundle: ${{ env.BUNDLE }}
+          cache-key: flatpak-builder-${{ hashFiles('packaging/flatpak/*.yml') }}
+          upload-artifact: false
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-flatpak
+          path: ${{ env.BUNDLE }}
+          if-no-files-found: error
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Nix Flake: prüfen und bauen (Nutzung: nix run github:Niklas-Allard/MPDP)
+  # ─────────────────────────────────────────────────────────────────────────
+  nix:
+    name: Nix Flake
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Flake prüfen
+        run: nix flake check --no-build
+      - name: Paket bauen
+        run: nix build -L .#default
+      - name: Startet das Programm?
+        run: |
+          QT_QPA_PLATFORM=offscreen timeout 15 ./result/bin/mpdp || status=$?
+          # 124 = von timeout beendet, d. h. lief bis dahin ohne Absturz
+          if [ "${status:-0}" != 124 ]; then echo "mpdp beendet mit $status"; exit 1; fi
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # GitHub-Release (nur bei Tag v*)
+  # ─────────────────────────────────────────────────────────────────────────
+  release:
+    name: GitHub-Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, windows, flatpak, nix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Prüfsummen
+        working-directory: release
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: MPDP ${{ needs.version.outputs.version }}
+          files: release/*
+          generate_release_notes: true
+          prerelease: ${{ contains(needs.version.outputs.version, '-') }}
+          body: |
+            ## Downloads
+
+            | System | Datei | Hinweis |
+            |---|---|---|
+            | Windows (Installer) | `MPDP-Setup-${{ needs.version.outputs.version }}-x64.exe` | Installieren ohne Admin-Rechte, Startmenü- und Desktop-Verknüpfung |
+            | Windows (portabel) | `MPDP-${{ needs.version.outputs.version }}-windows-x64-portable.zip` | Entpacken und `MPDP\main.exe` starten |
+            | Linux (Flatpak) | `MPDP-${{ needs.version.outputs.version }}-x86_64.flatpak` | `flatpak install --user MPDP-${{ needs.version.outputs.version }}-x86_64.flatpak` (Flathub muss eingerichtet sein) |
+            | NixOS / Nix | – | `nix run github:Niklas-Allard/MPDP/${{ github.ref_name }}` |
