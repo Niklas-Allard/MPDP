@@ -24,6 +24,8 @@ Item {
     property int cursorHideTimeout: settingsManager ? settingsManager.cursorHideTimeout : 5000
     // true, solange wir auf das Ende der TTS-Ansage warten, um dann das Video zu starten
     property bool pendingPlay: false
+    // Beim Öffnen über "Fortführen": Titel ansagen, danach abspielen
+    property bool announceOnStart: false
 
     onMediaSourceChanged: {
         var path = multiMediaPlayerPage.mediaSource.replace("file:///", "")
@@ -48,7 +50,15 @@ Item {
         rate: settingsManager ? settingsManager.ttsRate : 0.0
         Component.onCompleted: multiMediaPlayerPage.applyTtsVoice()
 
+        onSayingWord: function(word, id, start, length) { multiMediaPlayerPage._onSayingWord(start, length) }
         onStateChanged: {
+            if (state === TextToSpeech.Speaking || state === TextToSpeech.Synthesizing)
+                multiMediaPlayerPage._skipNextReady = false
+            // Ready aus einer gewollten Unterbrechung (_advanceEarly) ignorieren
+            if (state === TextToSpeech.Ready && multiMediaPlayerPage._skipNextReady) {
+                multiMediaPlayerPage._skipNextReady = false
+                return
+            }
             if (state === TextToSpeech.Ready || state === TextToSpeech.Error) {
                 // Erst die Queue abarbeiten (Stimmwechsel)
                 if (multiMediaPlayerPage._ttsQueue.length > 0) {
@@ -65,6 +75,71 @@ Item {
     }
 
     property var _ttsQueue: []
+
+    // ── Pausen zwischen Teilstücken verkürzen ────────────────────────────────
+    // Die Windows-Stimme hängt an jede Ausgabe ca. 0,9 s Stille an. Bei
+    // Wörtern mit eigener Stimme (Aussprache-Liste) wird der Text in mehrere
+    // Ausgaben zerlegt – dadurch entstanden lange Pausen. Sobald das letzte Wort
+    // eines Teilstücks gesprochen wird, startet das nächste nach der geschätzten
+    // Wortdauer und unterbricht so die angehängte Stille.
+    property string _currentSegText: ""
+    property bool _skipNextReady: false
+
+    function _onSayingWord(start, length) {
+        var rest = multiMediaPlayerPage._currentSegText.substring(start + length)
+        if (/[0-9A-Za-zÀ-ÖØ-öø-ÿ]/.test(rest)) return   // nicht das letzte Wort
+        if (!(multiMediaPlayerPage._ttsQueue.length > 0 || multiMediaPlayerPage.pendingPlay)) return
+        var r = tts.rate
+        var speed = r >= 0 ? 1 + r : 1 + r * 0.5
+        earlyNextTimer.interval = Math.round((100 + 70 * Math.max(1, length)) / speed)
+        earlyNextTimer.restart()
+    }
+
+    Timer {
+        id: earlyNextTimer
+        repeat: false
+        onTriggered: multiMediaPlayerPage._advanceEarly()
+    }
+
+    function _advanceEarly() {
+        if (multiMediaPlayerPage._ttsQueue.length > 0) {
+            multiMediaPlayerPage._skipNextReady = true
+            multiMediaPlayerPage.speakNextFromQueue()
+        } else if (multiMediaPlayerPage.pendingPlay) {
+            // Letztes Teilstück: Wiedergabe ohne die angehängte Stille starten
+            tts.stop()   // → onStateChanged(Ready) → mediaplayer.play()
+        }
+    }
+
+    // Spricht eine Ansage (mit Aussprache-Liste und "-"-Pause). Ist pendingPlay
+    // gesetzt, startet die Wiedergabe erst nach der Ansage.
+    function announce(text) {
+        earlyNextTimer.stop()
+        multiMediaPlayerPage._skipNextReady = false
+        tts.stop()
+        multiMediaPlayerPage._ttsQueue = []
+        var wordProns = []
+        try { wordProns = JSON.parse(settingsManager.wordPronunciations || "[]") } catch (e) {}
+        text = regexFilter.apply(text)
+        if (settingsManager.ttsDashPauseEnabled && text.indexOf(" - ") >= 0) {
+            var sep = settingsManager.ttsDashPauseLevel === "long" ? ". " : ", "
+            text = text.split(" - ").join(sep)
+        }
+        multiMediaPlayerPage._ttsQueue = multiMediaPlayerPage.buildTtsSegments(text, wordProns)
+        if (multiMediaPlayerPage._ttsQueue.length > 0) {
+            multiMediaPlayerPage.speakNextFromQueue()
+        } else if (multiMediaPlayerPage.pendingPlay) {
+            multiMediaPlayerPage.pendingPlay = false
+            mediaplayer.play()
+        }
+    }
+
+    // Dateiname ohne Endung (für Ansagen)
+    function titleFromSource(src) {
+        var name = multiMediaPlayerPage.fileNameFromSource(src)
+        var dot = name.lastIndexOf(".")
+        return dot > 0 ? name.substring(0, dot) : name
+    }
     property var _cachedVoices: null
 
     Connections {
@@ -148,7 +223,9 @@ Item {
 
     function speakNextFromQueue() {
         if (multiMediaPlayerPage._ttsQueue.length === 0) return
+        earlyNextTimer.stop()
         var item = multiMediaPlayerPage._ttsQueue.shift()
+        multiMediaPlayerPage._currentSegText = item.text
         if (item.voice) {
             multiMediaPlayerPage.applyVoiceByName(item.voice)
         } else {
@@ -212,20 +289,8 @@ Item {
 
                 if (settingsManager && settingsManager.ttsEnabled && settingsManager.announceNextFile) {
                     multiMediaPlayerPage.pendingPlay = !settingsManager || settingsManager.autoPlayOnOpen
-                    var fileName = regexFilter.apply(
+                    multiMediaPlayerPage.announce("Nächste Folge: " +
                             multiMediaPlayerPage.fileNameFromSource(multiMediaPlayerPage.mediaSource))
-                    var announceText = "Nächste Folge: " + fileName
-                    tts.stop()
-                    multiMediaPlayerPage._ttsQueue = []
-                    var wordProns2 = []
-                    try { wordProns2 = JSON.parse(settingsManager.wordPronunciations || "[]") } catch (e2) {}
-                    if (settingsManager.ttsDashPauseEnabled && announceText.indexOf(" - ") >= 0) {
-                        var sep2 = settingsManager.ttsDashPauseLevel === "long" ? ". " : ", "
-                        announceText = announceText.split(" - ").join(sep2)
-                    }
-                    multiMediaPlayerPage._ttsQueue = multiMediaPlayerPage.buildTtsSegments(announceText, wordProns2)
-                    if (multiMediaPlayerPage._ttsQueue.length > 0)
-                        multiMediaPlayerPage.speakNextFromQueue()
                 } else if (!settingsManager || settingsManager.autoPlayOnOpen) {
                     // Ohne Ansage: direkt weiterspielen
                     mediaplayer.play()
@@ -248,8 +313,15 @@ Item {
                 }
             }
             audioOutput.muted = false
-            // Nur sofort starten, wenn die Einstellung es erlaubt – sonst pausiert lassen
-            if (!settingsManager || settingsManager.autoPlayOnOpen) {
+            var autoPlay = !settingsManager || settingsManager.autoPlayOnOpen
+            if (multiMediaPlayerPage.announceOnStart && settingsManager
+                    && settingsManager.ttsEnabled && settingsManager.announceOnResume) {
+                // Erst den Titel vorlesen, dann (falls erlaubt) abspielen
+                multiMediaPlayerPage.pendingPlay = autoPlay
+                multiMediaPlayerPage.announce(
+                        multiMediaPlayerPage.titleFromSource(multiMediaPlayerPage.mediaSource))
+            } else if (autoPlay) {
+                // Nur sofort starten, wenn die Einstellung es erlaubt – sonst pausiert lassen
                 mediaplayer.play()
             }
         }

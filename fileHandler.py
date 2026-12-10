@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from PySide6.QtCore import Slot, QObject, QUrl
 
@@ -19,7 +20,6 @@ class fileHandler(QObject):
             return True
         # Windows-Versteckt-Attribut
         try:
-            import os
             attrs = getattr(path.stat(), "st_file_attributes", None)
             if attrs is not None:
                 FILE_ATTRIBUTE_HIDDEN = 0x2
@@ -69,7 +69,25 @@ class fileHandler(QObject):
 
         return dirs + files
 
-    def _find_thumbnail_for_file(self, path: Path, global_image_dir: str) -> str:
+    # -- Thumbnails ----------------------------------------------------------
+    def _image_index(self, global_image_dir: str) -> dict:
+        """Liest das Bildverzeichnis EINMAL ein: {dateiname_klein: voller_pfad}.
+
+        Spart pro Datei/Ordner bis zu 6 Dateisystem-Abfragen (wichtig bei
+        großen Ordnern und Netzlaufwerken).
+        """
+        index: dict = {}
+        if not global_image_dir:
+            return index
+        try:
+            with os.scandir(global_image_dir) as it:
+                for entry in it:
+                    index[entry.name.lower()] = entry.path
+        except OSError:
+            pass
+        return index
+
+    def _stop_paths(self) -> set:
         stop_paths: set = set()
         if self._settings_manager is not None:
             for d in self._settings_manager.get_main_directories():
@@ -79,12 +97,21 @@ class fileHandler(QObject):
                         stop_paths.add(Path(p).resolve())
                     except Exception:
                         pass
+        return stop_paths
 
+    def _lookup_image(self, name: str, image_index: dict) -> str:
         for ext in self.SUPPORTED_IMAGE_FORMATS:
-            candidate = Path(global_image_dir) / f"{path.stem}{ext}"
-            if candidate.exists():
-                return QUrl.fromLocalFile(str(candidate)).toString()
+            hit = image_index.get(f"{name}{ext}".lower())
+            if hit:
+                return QUrl.fromLocalFile(hit).toString()
+        return ""
 
+    def _find_thumbnail_for_file(self, path: Path, image_index: dict, stop_paths: set) -> str:
+        found = self._lookup_image(path.stem, image_index)
+        if found:
+            return found
+
+        # Sonst: Bild des nächsten übergeordneten Ordners (bis zum Hauptverzeichnis)
         current = path.parent
         while True:
             try:
@@ -92,10 +119,9 @@ class fileHandler(QObject):
                     break
             except Exception:
                 pass
-            for ext in self.SUPPORTED_IMAGE_FORMATS:
-                candidate = Path(global_image_dir) / f"{current.name}{ext}"
-                if candidate.exists():
-                    return QUrl.fromLocalFile(str(candidate)).toString()
+            found = self._lookup_image(current.name, image_index)
+            if found:
+                return found
             parent = current.parent
             if parent == current:
                 break
@@ -103,78 +129,86 @@ class fileHandler(QObject):
 
         return ""
 
+    def _global_image_dir(self) -> str:
+        if self._settings_manager is not None:
+            return self._settings_manager.get_global_image_directory()
+        return ""
+
     @Slot(str, result=str)
     def get_file_thumbnail(self, path_str: str) -> str:
         if not path_str:
             return ""
-        path = Path(path_str)
-        global_image_dir = ""
-        if self._settings_manager is not None:
-            global_image_dir = self._settings_manager.get_global_image_directory()
+        global_image_dir = self._global_image_dir()
         if not global_image_dir:
             return ""
-        return self._find_thumbnail_for_file(path, global_image_dir)
+        return self._find_thumbnail_for_file(
+            Path(path_str), self._image_index(global_image_dir), self._stop_paths()
+        )
 
     def get_thumbnail_for_dir(self, path_str: str) -> str:
         if not path_str:
             return ""
-        path = Path(path_str)
-        global_image_dir = ""
-        if self._settings_manager is not None:
-            global_image_dir = self._settings_manager.get_global_image_directory()
+        global_image_dir = self._global_image_dir()
         if not global_image_dir:
             return ""
-        for ext in self.SUPPORTED_IMAGE_FORMATS:
-            thumbnail_file = Path(global_image_dir) / f"{path.name}{ext}"
-            if thumbnail_file.exists():
-                return QUrl.fromLocalFile(str(thumbnail_file)).toString()
-        return ""
+        return self._lookup_image(Path(path_str).name, self._image_index(global_image_dir))
 
     @Slot(str, result=dict)
     def path_to_dict(self, path) -> dict:
-        path = Path(path)
+        """Liefert den Ordner mit seinen direkten Einträgen (eine Ebene).
+
+        Unterordner enthalten keine 'children' – sie werden erst beim Öffnen
+        geladen. Früher wurde der komplette Baum rekursiv eingelesen, was große
+        Ordner wie "Filme" oder "Hörspiele" sehr langsam machte.
+        """
+        global_image_dir = self._global_image_dir()
+        image_index = self._image_index(global_image_dir)
+        stop_paths = self._stop_paths() if image_index else set()
+        show_hidden = False
+        if self._settings_manager is not None:
+            show_hidden = self._settings_manager.showHiddenFiles
+        return self._entry_dict(Path(path), image_index, stop_paths, show_hidden, depth=1)
+
+    def _entry_dict(self, path: Path, image_index: dict, stop_paths: set,
+                    show_hidden: bool, depth: int) -> dict:
+        is_dir = path.is_dir()
 
         thumbnail_path = ""
-        global_image_dir = ""
-        if self._settings_manager is not None:
-            global_image_dir = self._settings_manager.get_global_image_directory()
-
-        if global_image_dir:
-            if path.is_dir():
-                for ext in self.SUPPORTED_IMAGE_FORMATS:
-                    thumbnail_file = Path(global_image_dir) / f"{path.name}{ext}"
-                    if thumbnail_file.exists():
-                        thumbnail_path = QUrl.fromLocalFile(str(thumbnail_file)).toString()
-                        break
+        if image_index:
+            if is_dir:
+                thumbnail_path = self._lookup_image(path.name, image_index)
             else:
-                thumbnail_path = self._find_thumbnail_for_file(path, global_image_dir)
+                thumbnail_path = self._find_thumbnail_for_file(path, image_index, stop_paths)
 
         d = {
-            'name': path.stem,
-            'type': 'directory' if path.is_dir() else 'file',
+            # Ordnernamen vollständig anzeigen ("Mrs. Brisby …", "… 8. Straße"),
+            # nur bei Dateien die Endung entfernen
+            'name': path.name if is_dir else path.stem,
+            'type': 'directory' if is_dir else 'file',
             'path': str(path),
             'thumbnail': thumbnail_path
         }
 
-        if path.is_dir():
-            d['children'] = []
-            show_hidden = False
-            if self._settings_manager is not None:
-                show_hidden = self._settings_manager.showHiddenFiles
-
-            try:
-                items = list(path.iterdir())
-                if not show_hidden:
-                    items = [it for it in items if not self._is_hidden(it)]
-                items = self._sort_children(items)
-                for item in items:
-                    d['children'].append(self.path_to_dict(item))
-            except PermissionError:
-                d['error'] = 'Zugriff verweigert'
+        if is_dir:
+            if depth > 0:
+                d['children'] = []
+                try:
+                    items = list(path.iterdir())
+                    if not show_hidden:
+                        items = [it for it in items if not self._is_hidden(it)]
+                    items = self._sort_children(items)
+                    for item in items:
+                        d['children'].append(
+                            self._entry_dict(item, image_index, stop_paths, show_hidden, depth - 1)
+                        )
+                except PermissionError:
+                    d['error'] = 'Zugriff verweigert'
+                except OSError:
+                    d['error'] = 'Ordner nicht lesbar'
         else:
             try:
                 d['size'] = path.stat().st_size
-            except FileNotFoundError:
+            except OSError:
                 d['size'] = 0
 
         return d
