@@ -12,7 +12,7 @@ ScrollView {
     Component.onCompleted: rulesModel = regexFilter.get_rules()
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 8
 
         Label {
@@ -22,7 +22,7 @@ ScrollView {
             wrapMode: Text.Wrap
             Layout.fillWidth: true
             color: settingsManager.colorText
-            font.pixelSize: 12 * settingsManager.fontScale
+            font.pixelSize: Math.round(root.font.pixelSize * 0.85)
             ToolTip {
                 visible: ttHost1Hover.hovered
                 delay: 500
@@ -57,7 +57,7 @@ ScrollView {
                     text: "Text, durch den das gefundene Muster ersetzt wird.\nLeer lassen = gefundener Text wird einfach gelöscht."
                 }
             }
-            Item  { width: 170 }
+            Label { text: ""; Layout.preferredWidth: Math.round(font.pixelSize * 11.33) }
         }
 
         // Existing rules
@@ -85,7 +85,7 @@ ScrollView {
 
                 Button {
                     text: "Speichern"
-                    width: 80
+                    width: Math.round(font.pixelSize * 5.33)
                     onClicked: {
                         regexFilter.update_rule(index, patternField.text, replacementField.text)
                         root.rulesModel = regexFilter.get_rules()
@@ -94,7 +94,7 @@ ScrollView {
 
                 Button {
                     text: "Entfernen"
-                    width: 80
+                    width: Math.round(font.pixelSize * 5.33)
                     onClicked: {
                         regexFilter.remove_rule(index)
                         root.rulesModel = regexFilter.get_rules()
@@ -124,7 +124,7 @@ ScrollView {
 
             Button {
                 text: "Hinzufügen"
-                width: 80
+                width: Math.round(font.pixelSize * 5.33)
                 enabled: newPatternField.text.length > 0 && regexFilter.validate_pattern(newPatternField.text)
                 onClicked: {
                     regexFilter.add_rule(newPatternField.text, newReplacementField.text)
@@ -144,7 +144,7 @@ ScrollView {
                 id: ttHost4
                 HoverHandler { id: ttHost4Hover }
                 text: "Testtext:"
-                Layout.preferredWidth: 80
+                Layout.preferredWidth: Math.round(font.pixelSize * 5.33)
                 ToolTip {
                     visible: ttHost4Hover.hovered
                     delay: 500

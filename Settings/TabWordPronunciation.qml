@@ -14,10 +14,45 @@ ScrollView {
         volume: settingsManager.ttsVolume
         rate: settingsManager.ttsRate
         onStateChanged: {
-            if (state === TextToSpeech.Ready) {
-                altLangCombo.refresh()
+            if (state === TextToSpeech.Ready || state === TextToSpeech.Error) {
+                // Engine ist erst nach dem Start bereit – Listen dann einmalig füllen
+                if (altLangCombo.localeList.length === 0) altLangCombo.refresh()
+                // Wartenden Test erst sprechen, wenn die vorige Ausgabe wirklich beendet ist
+                if (root._pendingProbe !== null) root._flushProbe()
             }
         }
+    }
+
+    // Probe-Ausgabe: Stimme und Text werden erst gesetzt, wenn die Engine
+    // bereit ist. Schnelles Mehrfachklicken überschreibt nur den wartenden
+    // Auftrag, statt Stimme/Sprache mitten in einer laufenden Ausgabe zu ändern
+    // (das führte zu falscher Stimme und gelegentlich zum Absturz).
+    property var _pendingProbe: null
+
+    function probe(voice, text) {
+        if (!voice || !text) return
+        root._pendingProbe = { voice: voice, text: text }
+        if (ttsProbe.state === TextToSpeech.Ready || ttsProbe.state === TextToSpeech.Error) {
+            root._flushProbe()
+        } else {
+            ttsProbe.stop()   // → onStateChanged(Ready) → _flushProbe()
+        }
+    }
+
+    function _flushProbe() {
+        var p = root._pendingProbe
+        root._pendingProbe = null
+        if (!p) return
+        ttsProbe.voice = p.voice
+        ttsProbe.say(p.text)
+    }
+
+    function voiceByName(name) {
+        var voices = root.getAllVoices()
+        for (var i = 0; i < voices.length; i++) {
+            if (voices[i].name === name) return voices[i]
+        }
+        return null
     }
 
     property var entries: []
@@ -47,8 +82,16 @@ ScrollView {
 
     // availableVoices() liefert nur Stimmen der aktuell gesetzten Locale (Default: Systemsprache) –
     // hier werden die Stimmen aller installierten Sprachen eingesammelt.
-    function getAllVoices() {
+    // Gecacht: Das Durchschalten der Locales setzt die Stimme der Engine jedes
+    // Mal auf die Standardstimme der Sprache zurück (z. B. David statt Zira).
+    // Passiert das während eines Tests, spricht die falsche Stimme.
+    property var _cachedVoices: null
+
+    function getAllVoices(forceReload) {
+        if (!forceReload && root._cachedVoices !== null && root._cachedVoices.length > 0)
+            return root._cachedVoices
         var savedLocale = ttsProbe.locale
+        var savedVoice = ttsProbe.voice
         var locales = ttsProbe.availableLocales()
         var all = []
         for (var i = 0; i < locales.length; i++) {
@@ -56,6 +99,8 @@ ScrollView {
             all = all.concat(ttsProbe.availableVoices())
         }
         ttsProbe.locale = savedLocale
+        ttsProbe.voice = savedVoice
+        root._cachedVoices = all
         return all
     }
 
@@ -79,7 +124,7 @@ ScrollView {
     }
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 12
 
         Label {
@@ -121,7 +166,7 @@ ScrollView {
                         id: ttHost1
                         HoverHandler { id: ttHost1Hover }
                         text: "Wort"
-                        Layout.preferredWidth: 120
+                        Layout.preferredWidth: Math.round(font.pixelSize * 8)
                         ToolTip {
                             visible: ttHost1Hover.hovered
                             delay: 500
@@ -138,15 +183,15 @@ ScrollView {
                 // ── Sprache ───────────────────────────────────────────────────
                 RowLayout {
                     Layout.fillWidth: true
-                    Label { text: "Sprache"; Layout.preferredWidth: 120 }
+                    Label { text: "Sprache"; Layout.preferredWidth: Math.round(font.pixelSize * 8) }
                     ComboBox {
                         id: altLangCombo
                         Layout.fillWidth: true
 
                         property var localeList: []
 
-                        function refresh() {
-                            var voices = root.getAllVoices()
+                        function refresh(forceReload) {
+                            var voices = root.getAllVoices(forceReload === true)
                             if (voices.length === 0) return
 
                             // Aktuell gewählte Sprache merken, damit ein erneuter refresh()
@@ -207,7 +252,7 @@ ScrollView {
                 // ── Stimme ────────────────────────────────────────────────────
                 RowLayout {
                     Layout.fillWidth: true
-                    Label { text: "Stimme"; Layout.preferredWidth: 120 }
+                    Label { text: "Stimme"; Layout.preferredWidth: Math.round(font.pixelSize * 8) }
                     ComboBox {
                         id: altVoiceCombo
                         Layout.fillWidth: true
@@ -267,9 +312,9 @@ ScrollView {
                         onClicked: {
                             if (altVoiceCombo.currentIndex >= 0 &&
                                     altVoiceCombo.currentIndex < altVoiceCombo.voiceList.length) {
-                                ttsProbe.voice = altVoiceCombo.voiceList[altVoiceCombo.currentIndex]
+                                root.probe(altVoiceCombo.voiceList[altVoiceCombo.currentIndex],
+                                           wordField.text.trim())
                             }
-                            ttsProbe.say(wordField.text.trim())
                         }
                         ToolTip {
                             visible: ttHost3.hovered
@@ -281,7 +326,7 @@ ScrollView {
                     Button {
                         id: ttHost4
                         text: "Stimmen aktualisieren"
-                        onClicked: altLangCombo.refresh()
+                        onClicked: altLangCombo.refresh(true)
                         ToolTip {
                             visible: ttHost4.hovered
                             delay: 500
@@ -329,7 +374,7 @@ ScrollView {
                     Label { text: "Sortieren:" }
                     ComboBox {
                         id: sortCombo
-                        Layout.preferredWidth: 160
+                        Layout.preferredWidth: Math.round(font.pixelSize * 10.67)
                         model: ["Wort (A-Z)", "Wort (Z-A)", "Stimme (A-Z)"]
                         currentIndex: root.sortMode
                         onActivated: root.sortMode = currentIndex
@@ -352,7 +397,7 @@ ScrollView {
                         Label {
                             text: modelData.word
                             font.bold: true
-                            Layout.preferredWidth: 160
+                            Layout.preferredWidth: Math.round(font.pixelSize * 10.67)
                             elide: Text.ElideRight
                         }
                         Label {
@@ -363,16 +408,7 @@ ScrollView {
                         }
                         Button {
                             text: "Test"
-                            onClicked: {
-                                var voices = root.getAllVoices()
-                                for (var i = 0; i < voices.length; i++) {
-                                    if (voices[i].name === modelData.voice) {
-                                        ttsProbe.voice = voices[i]
-                                        break
-                                    }
-                                }
-                                ttsProbe.say(modelData.word)
-                            }
+                            onClicked: root.probe(root.voiceByName(modelData.voice), modelData.word)
                         }
                         Button {
                             text: "Entfernen"

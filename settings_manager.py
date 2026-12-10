@@ -35,6 +35,10 @@ class SettingsManager(
     @Slot()
     def reset_to_defaults(self):
         for key, default in self.DEFAULTS.items():
+            # Nutzerinhalte (Aussprache-Liste) sind keine "Einstellung" und
+            # dürfen beim Zurücksetzen nicht verloren gehen
+            if key in self.KEEP_ON_RESET:
+                continue
             self._settings.setValue(key, default)
         self._settings.sync()
         for sig in [
@@ -49,10 +53,9 @@ class SettingsManager(
             self.hideShuffleButtonChanged,
             self.defaultVolumeChanged, self.resumePlaybackChanged,
             self.cursorHideTimeoutChanged, self.autoPlayNextChanged,
-            self.announceNextFileChanged, self.autoPlayOnOpenChanged,
+            self.announceNextFileChanged, self.announceOnResumeChanged, self.autoPlayOnOpenChanged,
             self.screensaverEnabledChanged, self.screensaverTimeoutChanged,
             self.screensaverImageDirectoryChanged, self.screensaverImageIntervalChanged,
-            self.wordPronunciationsChanged,
             self.tmdbPosterQualityChanged,
         ]:
             sig.emit()

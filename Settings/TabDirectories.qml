@@ -34,7 +34,7 @@ ScrollView {
     }
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 20
 
         // Globales Bilderverzeichnis
@@ -101,7 +101,7 @@ ScrollView {
 
                         TextField {
                             id: nameField
-                            Layout.preferredWidth: 160
+                            Layout.preferredWidth: Math.round(font.pixelSize * 10.67)
                             text: modelData.name
                             placeholderText: "Name"
                         }
@@ -145,7 +145,7 @@ ScrollView {
 
                     TextField {
                         id: newNameField
-                        Layout.preferredWidth: 160
+                        Layout.preferredWidth: Math.round(font.pixelSize * 10.67)
                         placeholderText: "Neuer Name"
                         ToolTip {
                             visible: newNameField.hovered

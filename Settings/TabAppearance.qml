@@ -7,7 +7,7 @@ ScrollView {
     contentWidth: availableWidth
 
     ColumnLayout {
-        width: parent.availableWidth
+        width: parent.width   // parent = Inhaltsfläche der ScrollView (Breite = availableWidth)
         spacing: 12
 
         RowLayout {
@@ -16,7 +16,9 @@ ScrollView {
                 id: ttHost1
                 HoverHandler { id: ttHost1Hover }
                 text: "Karten-Mindestbreite"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost1Hover.hovered
                     delay: 500
@@ -30,7 +32,7 @@ ScrollView {
                 value: settingsManager.cardMinWidth
                 onMoved: settingsManager.cardMinWidth = value
             }
-            Label { text: Math.round(cardWidthSlider.value) + " px"; Layout.preferredWidth: 70 }
+            Label { text: Math.round(cardWidthSlider.value) + " px"; Layout.preferredWidth: Math.round(font.pixelSize * 4.67) }
         }
 
         RowLayout {
@@ -39,7 +41,9 @@ ScrollView {
                 id: ttHost2
                 HoverHandler { id: ttHost2Hover }
                 text: "Karten-Mindesthöhe"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost2Hover.hovered
                     delay: 500
@@ -53,7 +57,7 @@ ScrollView {
                 value: settingsManager.cardMinHeight
                 onMoved: settingsManager.cardMinHeight = value
             }
-            Label { text: Math.round(cardHeightSlider.value) + " px"; Layout.preferredWidth: 70 }
+            Label { text: Math.round(cardHeightSlider.value) + " px"; Layout.preferredWidth: Math.round(font.pixelSize * 4.67) }
         }
 
         RowLayout {
@@ -62,7 +66,9 @@ ScrollView {
                 id: ttHost3
                 HoverHandler { id: ttHost3Hover }
                 text: "Schriftgröße"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost3Hover.hovered
                     delay: 500
@@ -76,7 +82,7 @@ ScrollView {
                 value: settingsManager.fontScale
                 onMoved: settingsManager.fontScale = value
             }
-            Label { text: fontScaleSlider.value.toFixed(1) + "×"; Layout.preferredWidth: 70 }
+            Label { text: fontScaleSlider.value.toFixed(1) + "×"; Layout.preferredWidth: Math.round(font.pixelSize * 4.67) }
         }
 
         RowLayout {
@@ -85,7 +91,9 @@ ScrollView {
                 id: ttHost4
                 HoverHandler { id: ttHost4Hover }
                 text: "Farbschema"
-                Layout.preferredWidth: 220
+                Layout.preferredWidth: Math.round(font.pixelSize * 18.67)
+                Layout.alignment: Qt.AlignVCenter
+                wrapMode: Text.WordWrap
                 ToolTip {
                     visible: ttHost4Hover.hovered
                     delay: 500
